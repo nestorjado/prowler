@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 from prowler.lib.logger import logger
 
 class VMService(OpennebulaService):
@@ -18,7 +18,8 @@ class VMService(OpennebulaService):
                 template_raw = getattr(vm.TEMPLATE, "_attributes", vm.TEMPLATE)
                 context = {}
                 if isinstance(template_raw, dict):
-                    context = template_raw.get("CONTEXT", {})
+                    # An empty CONTEXT is returned as None
+                    context = template_raw.get("CONTEXT") or {}
                 elif hasattr(template_raw, "CONTEXT"):
                     context_attr = getattr(template_raw, "CONTEXT")
                     context = getattr(context_attr, "_attributes", context_attr) or {}
@@ -37,11 +38,12 @@ class VMService(OpennebulaService):
             logger.error(f"Error al obtener máquinas virtuales: {error}")
 
 class VM(BaseModel):
-    id: str
+    # The API binding returns the ID and the state as numbers
+    id: ApiText
     name: str
     uname: str
     gname: str
-    state: str
+    state: ApiText
     # May hold secrets (CONTEXT values): used by the checks, but kept out of
     # dict() and repr() so they never reach the report resource, the output
     # files or the logs.

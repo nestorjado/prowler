@@ -64,3 +64,21 @@ def make_vm_service(api_vms):
     vms_by_id = {vm.ID: vm for vm in api_vms}
     provider.session.client.vm.info.side_effect = lambda vm_id: vms_by_id[vm_id]
     return vm_service.VMService(provider)
+
+
+def vm_xml(context=None, vm_id=42, name=VM_NAME, state=3):
+    """XML of a VM as the OpenNebula API returns it.
+
+    ``context`` is a dict; None leaves the CONTEXT section out and an empty
+    dict writes it empty.
+    """
+    context_xml = ""
+    if context is not None:
+        values = "".join(f"<{key}>{value}</{key}>" for key, value in context.items())
+        context_xml = f"<CONTEXT>{values}</CONTEXT>"
+    return (
+        f"<VM><ID>{vm_id}</ID><UID>2</UID><GID>1</GID><UNAME>alice</UNAME>"
+        f"<GNAME>users</GNAME><NAME>{name}</NAME><STATE>{state}</STATE>"
+        f"<LCM_STATE>3</LCM_STATE><TEMPLATE><CPU>1</CPU>{context_xml}"
+        "<NIC><IP>10.0.0.2</IP></NIC></TEMPLATE><USER_TEMPLATE/></VM>"
+    )

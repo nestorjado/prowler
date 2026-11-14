@@ -6,6 +6,7 @@ from tests.providers.opennebula.opennebula_fixtures import (
 from tests.providers.opennebula.services.vm.conftest import (
     CONTEXT_SECRET,
     CONTEXT_WITH_SECRET,
+    CONTEXT_WITHOUT_SECRET,
     VM_NAME,
     make_vm,
     make_vm_client,
@@ -18,12 +19,79 @@ CLASS = "vm_context_insecure"
 CLIENT = "vm_client"
 
 
+def run_with_vms(vms):
+    return run_check(MODULE, CLASS, CLIENT, make_vm_client(vms))
+
+
 class TestVmContextInsecure:
+    def test_no_vms(self):
+        result = run_with_vms([])
+
+        assert len(result) == 0
+
+    def test_vm_without_context_pass(self):
+        result = run_with_vms([make_vm(context={})])
+
+        assert len(result) == 1
+        assert result[0].status == "PASS"
+        assert VM_NAME in result[0].status_extended
+        assert result[0].resource_name == VM_NAME
+        assert result[0].resource_id == "42"
+
+    def test_context_with_variable_references_pass(self):
+        # Values taken from a variable ($DB_PASSWORD) are not embedded secrets
+        result = run_with_vms([make_vm(context=CONTEXT_WITHOUT_SECRET)])
+
+        assert len(result) == 1
+        assert result[0].status == "PASS"
+
+    def test_context_with_empty_sensitive_value_pass(self):
+        result = run_with_vms([make_vm(context={"API_KEY": ""})])
+
+        assert result[0].status == "PASS"
+
+    def test_context_with_embedded_secret_fail(self):
+        result = run_with_vms([make_vm(context=CONTEXT_WITH_SECRET)])
+
+        assert len(result) == 1
+        assert result[0].status == "FAIL"
+        assert VM_NAME in result[0].status_extended
+        assert "DB_PASSWORD" in result[0].status_extended
+
+    def test_context_with_several_embedded_secrets_fail(self):
+        result = run_with_vms(
+            [
+                make_vm(
+                    context={
+                        "SSH_PRIVATE_KEY": CONTEXT_SECRET,
+                        "API_KEY": CONTEXT_SECRET,
+                        "SECRET_KEY": "$SECRET_KEY",
+                    }
+                )
+            ]
+        )
+
+        assert result[0].status == "FAIL"
+        assert "SSH_PRIVATE_KEY" in result[0].status_extended
+        assert "API_KEY" in result[0].status_extended
+        assert "SECRET_KEY" not in result[0].status_extended
+
+    def test_one_finding_per_vm(self):
+        result = run_with_vms(
+            [
+                make_vm(name="a", vm_id="1", context=CONTEXT_WITH_SECRET),
+                make_vm(name="b", vm_id="2", context=CONTEXT_WITHOUT_SECRET),
+            ]
+        )
+
+        assert [finding.status for finding in result] == ["FAIL", "PASS"]
+        assert [finding.resource_name for finding in result] == ["a", "b"]
+
     # H009: no secret of the CONTEXT may reach the serialized report.
     def test_report_does_not_leak_context_secrets(self):
         vm = make_vm(context=CONTEXT_WITH_SECRET)
 
-        result = run_check(MODULE, CLASS, CLIENT, make_vm_client([vm]))
+        result = run_with_vms([vm])
 
         assert len(result) == 1
         serialized_report = serialize_report(result[0])
