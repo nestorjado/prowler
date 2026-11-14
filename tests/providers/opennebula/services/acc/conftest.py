@@ -31,18 +31,26 @@ def expiring_token():
     return make_token(EXPIRING_TOKEN_VALUE, 3600)
 
 
-def make_user(tokens=None, name=USER_NAME, user_id="2"):
+def make_user(
+    tokens=None,
+    name=USER_NAME,
+    user_id="2",
+    auth_driver="core",
+    group="users",
+    gid=None,
+    weak_password=False,
+):
     with _mocked_provider():
         acc_service = importlib.import_module(ACC_SERVICE_MODULE)
     return acc_service.User(
         id=user_id,
-        gid=[1],
+        gid=gid if gid is not None else [1],
         name=name,
         password=PASSWORD_HASH,
-        group="users",
-        auth_driver="core",
+        group=group,
+        auth_driver=auth_driver,
         enabled=True,
-        weak_password=False,
+        weak_password=weak_password,
         tokens=tokens or [],
     )
 

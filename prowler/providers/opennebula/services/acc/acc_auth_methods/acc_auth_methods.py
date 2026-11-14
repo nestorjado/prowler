@@ -20,6 +20,10 @@ class acc_auth_methods(Check):
                 else:
                     users_with_stronger_auth.append(user.name)
 
+        # Nothing to evaluate: no users, or only internal system accounts
+        if not auth_drivers:
+            return findings
+
         report = Check_Report_OpenNebula(
             metadata=self.metadata(),
             resource=user,
