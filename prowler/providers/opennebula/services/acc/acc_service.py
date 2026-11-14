@@ -54,6 +54,18 @@ class ACCService(OpennebulaService):
         except Exception as error:
             logger.error(f"Error al obtener usuarios: {error}")
 
+    @staticmethod
+    def __expiration_as_int__(expiration_time):
+        """
+        Expiration time of a token as an int, whatever type the API binding
+        returns (H016). None when it is missing or cannot be read: the token is
+        kept, so the check can report it instead of hiding it.
+        """
+        try:
+            return int(expiration_time)
+        except (TypeError, ValueError):
+            return None
+
     def __get_user_tokens__(self):
         """
         Retrieve login tokens for each user
@@ -70,8 +82,9 @@ class ACCService(OpennebulaService):
                     for token in login_tokens:
                         tokens.append({
                             "value": token.TOKEN,
-                            # Always an int, whatever type the API binding returns
-                            "expiration": int(token.EXPIRATION_TIME)
+                            "expiration": self.__expiration_as_int__(
+                                getattr(token, "EXPIRATION_TIME", None)
+                            )
                         })
                 user.tokens = tokens
             except Exception as error:

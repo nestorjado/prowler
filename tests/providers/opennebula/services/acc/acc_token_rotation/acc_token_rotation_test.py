@@ -150,3 +150,46 @@ class TestAccTokenRotation:
         assert len(result) == 1
         assert result[0].status == "FAIL"
         assert USER_NAME in result[0].status_extended
+
+    # A token whose expiration cannot be read must not be hidden nor counted
+    # as a token with expiration.
+    def test_unreadable_expiration_manual(self):
+        acc_service = make_acc_service(
+            pool_users=[make_api_user()],
+            users_info={
+                2: make_api_user_info(
+                    [
+                        make_api_token(NON_EXPIRING_TOKEN_VALUE, "never"),
+                        make_api_token(EXPIRING_TOKEN_VALUE, "3600"),
+                    ]
+                )
+            },
+        )
+        assert [token["expiration"] for token in acc_service.users[0].tokens] == [
+            None,
+            3600,
+        ]
+
+        result = run_check(MODULE, CLASS, acc_service)
+
+        assert len(result) == 1
+        assert result[0].status == "MANUAL"
+        assert USER_NAME in result[0].status_extended
+        assert leaked_fragments(result[0].status_extended, TOKEN_VALUES) == []
+
+    def test_missing_expiration_manual(self):
+        result = run_with_tokens([{"value": EXPIRING_TOKEN_VALUE, "expiration": None}])
+
+        assert len(result) == 1
+        assert result[0].status == "MANUAL"
+
+    def test_non_expiring_token_wins_over_unreadable_expiration_fail(self):
+        result = run_with_tokens(
+            [
+                {"value": EXPIRING_TOKEN_VALUE, "expiration": None},
+                non_expiring_token(),
+            ]
+        )
+
+        assert len(result) == 1
+        assert result[0].status == "FAIL"

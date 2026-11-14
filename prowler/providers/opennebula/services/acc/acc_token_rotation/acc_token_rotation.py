@@ -18,12 +18,21 @@ class acc_token_rotation(Check):
             non_expiring_tokens = [
                 token for token in tokens if token.get("expiration") == -1
             ]
+            unknown_expiration_tokens = [
+                token for token in tokens if token.get("expiration") is None
+            ]
             # The messages never include any part of a token value.
             if non_expiring_tokens:
                 report.status = "FAIL"
                 report.status_extended = (
                     f"User {user.name} has {len(non_expiring_tokens)} non-expiring "
                     f"API token(s) out of {len(tokens)}."
+                )
+            elif unknown_expiration_tokens:
+                report.status = "MANUAL"
+                report.status_extended = (
+                    f"User {user.name} has {len(unknown_expiration_tokens)} API token(s) "
+                    f"out of {len(tokens)} whose expiration could not be read."
                 )
             elif tokens:
                 report.status = "PASS"
