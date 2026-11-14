@@ -108,7 +108,6 @@ class TestAccTokenRotation:
             "group",
             "id",
             "name",
-            "weak_password",
         ]
 
     # H016 (provisional): with a single token the API value is not converted to

@@ -84,5 +84,6 @@ class User(BaseModel):
     group: str
     auth_driver: str
     enabled: bool
-    weak_password: bool
+    # Result of a check, not a property of the user: kept out of the resource
+    weak_password: bool = Field(exclude=True, repr=False)
     tokens: list[dict] = Field(exclude=True, repr=False)

@@ -74,7 +74,6 @@ class TestACCService:
             "group",
             "id",
             "name",
-            "weak_password",
         ]
         assert sorted(user.model_dump()) == sorted(user.dict())
 
