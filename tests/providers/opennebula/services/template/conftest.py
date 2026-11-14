@@ -76,3 +76,31 @@ def make_template_service(api_templates):
         VMTEMPLATE=api_templates
     )
     return template_service.TemplateService(provider)
+
+
+def _elements_xml(values):
+    return "".join(f"<{key}>{value}</{key}>" for key, value in values.items())
+
+
+def template_xml(
+    context=None, os=None, user_inputs=None, template_id=7, name=TEMPLATE_NAME
+):
+    """XML of a VM template as the OpenNebula API returns it.
+
+    ``context``, ``os`` and ``user_inputs`` are dicts; None leaves the section
+    out and an empty dict writes it empty.
+    """
+    sections = ""
+    for section, values in (
+        ("CONTEXT", context),
+        ("OS", os),
+        ("USER_INPUTS", user_inputs),
+    ):
+        if values is not None:
+            sections += f"<{section}>{_elements_xml(values)}</{section}>"
+    return (
+        f"<VMTEMPLATE><ID>{template_id}</ID><UID>2</UID><GID>1</GID>"
+        f"<UNAME>alice</UNAME><GNAME>users</GNAME><NAME>{name}</NAME>"
+        f"<REGTIME>1</REGTIME><TEMPLATE><CPU>1</CPU>{sections}</TEMPLATE>"
+        "</VMTEMPLATE>"
+    )

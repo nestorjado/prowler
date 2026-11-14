@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 from prowler.lib.logger import logger
 
 class TemplateService(OpennebulaService):
@@ -13,8 +13,9 @@ class TemplateService(OpennebulaService):
             template_pool = self.client.templatepool.info(-2, -1, -1, -1)
             for tmpl in template_pool.VMTEMPLATE:
                 template_raw = getattr(tmpl.TEMPLATE, "_attributes", tmpl.TEMPLATE)
-                context = template_raw.get("CONTEXT", {})
-                user_inputs = template_raw.get("USER_INPUTS", {})
+                # An empty section is returned as None
+                context = template_raw.get("CONTEXT") or {}
+                user_inputs = template_raw.get("USER_INPUTS") or {}
                 os_data = template_raw.get("OS") or {}
 
                 self.templates.append(Template(
@@ -31,7 +32,8 @@ class TemplateService(OpennebulaService):
             logger.error(f"Error al obtener plantillas de VM: {error}")
 
 class Template(BaseModel):
-    id: str
+    # The API binding returns the ID as a number
+    id: ApiText
     name: str
     uname: str
     gname: str

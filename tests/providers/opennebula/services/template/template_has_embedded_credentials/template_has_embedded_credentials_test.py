@@ -6,6 +6,7 @@ from tests.providers.opennebula.opennebula_fixtures import (
 from tests.providers.opennebula.services.template.conftest import (
     CONTEXT_PASSWORD,
     CONTEXT_WITH_SECRET,
+    CONTEXT_WITHOUT_SECRET,
     TEMPLATE_NAME,
     USER_INPUT_DEFAULT,
     USER_INPUTS,
@@ -20,12 +21,81 @@ CLIENT = "template_client"
 SECRETS = [CONTEXT_PASSWORD, USER_INPUT_DEFAULT]
 
 
+def run_with_templates(templates):
+    return run_check(MODULE, CLASS, CLIENT, make_template_client(templates))
+
+
 class TestTemplateHasEmbeddedCredentials:
+    def test_no_templates(self):
+        result = run_with_templates([])
+
+        assert len(result) == 0
+
+    def test_template_without_context_pass(self):
+        result = run_with_templates([make_template(context={})])
+
+        assert len(result) == 1
+        assert result[0].status == "PASS"
+        assert TEMPLATE_NAME in result[0].status_extended
+        assert result[0].resource_name == TEMPLATE_NAME
+        assert result[0].resource_id == "7"
+
+    def test_context_with_variable_references_pass(self):
+        # Values taken from a variable ($USER[...]) are not embedded secrets
+        result = run_with_templates([make_template(context=CONTEXT_WITHOUT_SECRET)])
+
+        assert len(result) == 1
+        assert result[0].status == "PASS"
+
+    def test_context_with_empty_sensitive_value_pass(self):
+        result = run_with_templates([make_template(context={"PASSWORD": ""})])
+
+        assert result[0].status == "PASS"
+
+    def test_context_with_embedded_password_fail(self):
+        result = run_with_templates([make_template(context=CONTEXT_WITH_SECRET)])
+
+        assert len(result) == 1
+        assert result[0].status == "FAIL"
+        assert TEMPLATE_NAME in result[0].status_extended
+        assert "PASSWORD" in result[0].status_extended
+
+    def test_context_with_several_embedded_secrets_fail(self):
+        result = run_with_templates(
+            [
+                make_template(
+                    context={
+                        "SSH_PRIVATE_KEY": CONTEXT_PASSWORD,
+                        "AWS_SECRET_ACCESS_KEY": CONTEXT_PASSWORD,
+                        "PASSWORD": "$USER[PASSWORD]",
+                    }
+                )
+            ]
+        )
+
+        assert result[0].status == "FAIL"
+        assert "SSH_PRIVATE_KEY" in result[0].status_extended
+        assert "AWS_SECRET_ACCESS_KEY" in result[0].status_extended
+        assert "PASSWORD," not in result[0].status_extended
+
+    def test_one_finding_per_template(self):
+        result = run_with_templates(
+            [
+                make_template(name="a", template_id="1", context=CONTEXT_WITH_SECRET),
+                make_template(
+                    name="b", template_id="2", context=CONTEXT_WITHOUT_SECRET
+                ),
+            ]
+        )
+
+        assert [finding.status for finding in result] == ["FAIL", "PASS"]
+        assert [finding.resource_name for finding in result] == ["a", "b"]
+
     # H009: no secret of the CONTEXT may reach the serialized report.
     def test_report_does_not_leak_context_secrets(self):
         template = make_template(context=CONTEXT_WITH_SECRET, user_inputs=USER_INPUTS)
 
-        result = run_check(MODULE, CLASS, CLIENT, make_template_client([template]))
+        result = run_with_templates([template])
 
         assert len(result) == 1
         serialized_report = serialize_report(result[0])
