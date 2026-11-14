@@ -40,6 +40,18 @@ def import_service_module(module_path):
         return importlib.import_module(module_path)
 
 
+def parse_api_xml(xml):
+    """Parse an XML document as pyone does with the answers of the API.
+
+    The services receive these objects, so the tests built on them use the
+    same types as the real binding (numbers for IDs and states, ordered
+    dicts for templates...).
+    """
+    from pyone import bindings
+
+    return bindings.parseString(xml.encode(), silence=True)
+
+
 def serialize_report(report):
     """The whole finding as text: status, messages, metadata and resource."""
     return json.dumps(vars(report), default=vars)

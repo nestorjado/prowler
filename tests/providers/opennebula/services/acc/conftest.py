@@ -61,13 +61,15 @@ def make_acc_client(users):
     return acc_client
 
 
-def make_api_user(user_id="2", name=USER_NAME, group_ids=None, group="users"):
+def make_api_user(
+    user_id="2", name=USER_NAME, group_ids=None, group="users", password=PASSWORD_HASH
+):
     """A user as returned in ``userpool.info().USER``."""
     return SimpleNamespace(
         ID=user_id,
         GROUPS=SimpleNamespace(ID=group_ids or [1]),
         NAME=name,
-        PASSWORD=PASSWORD_HASH,
+        PASSWORD=password,
         GNAME=group,
         AUTH_DRIVER="core",
         ENABLED=True,
@@ -89,12 +91,13 @@ def make_api_user_info(login_tokens=None):
     return SimpleNamespace(LOGIN_TOKEN=login_tokens)
 
 
-def make_acc_service(pool_users, users_info):
+def make_acc_service(pool_users, users_info, common_password_hashes=None):
     """Build a real ACCService on top of a mocked OpenNebula API client.
 
     Args:
         pool_users: objects returned in ``userpool.info().USER``.
         users_info: dict of user id -> object returned by ``user.info(id)``.
+        common_password_hashes: hashes that stand for the password dictionary.
     """
     provider = set_mocked_opennebula_provider()
     provider.session.client.userpool.info.return_value = SimpleNamespace(
@@ -103,8 +106,26 @@ def make_acc_service(pool_users, users_info):
     provider.session.client.user.info.side_effect = lambda user_id: users_info[user_id]
     with _mocked_provider(provider):
         acc_service = importlib.import_module(ACC_SERVICE_MODULE)
-        with _without_password_dictionary(acc_service):
+        with _without_password_dictionary(acc_service, common_password_hashes):
             return acc_service.ACCService(provider)
+
+
+def user_xml(user_id=2, name=USER_NAME, password=PASSWORD_HASH, tokens=()):
+    """XML of a user as the OpenNebula API returns it.
+
+    ``tokens`` is a list of (value, expiration time) pairs.
+    """
+    login_tokens = "".join(
+        f"<LOGIN_TOKEN><TOKEN>{value}</TOKEN>"
+        f"<EXPIRATION_TIME>{expiration}</EXPIRATION_TIME><EGID>-1</EGID></LOGIN_TOKEN>"
+        for value, expiration in tokens
+    )
+    return (
+        f"<USER><ID>{user_id}</ID><GID>1</GID><GROUPS><ID>1</ID></GROUPS>"
+        f"<GNAME>users</GNAME><NAME>{name}</NAME><PASSWORD>{password}</PASSWORD>"
+        "<AUTH_DRIVER>core</AUTH_DRIVER><ENABLED>1</ENABLED>"
+        f"{login_tokens}<TEMPLATE/></USER>"
+    )
 
 
 def run_check(module_path, class_name, acc_client):
@@ -126,10 +147,10 @@ def _mocked_provider(provider=None):
     )
 
 
-def _without_password_dictionary(acc_service):
-    # The weak password dictionary is not needed here and is slow to load.
+def _without_password_dictionary(acc_service, common_password_hashes=None):
+    # The weak password dictionary is slow to load: the tests replace it.
     return mock.patch.object(
         acc_service.ACCService,
         "_load_common_password_hashes_",
-        return_value=set(),
+        return_value=set(common_password_hashes or ()),
     )
