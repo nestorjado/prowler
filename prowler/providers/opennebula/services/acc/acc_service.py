@@ -4,12 +4,17 @@ from prowler.lib.logger import logger
 import hashlib
 import os
 
+COMMON_PASSWORDS_FILE = "10-million-password-list-top-1000000.txt"
+
+
 class ACCService(OpennebulaService):
     def __init__(self, provider):
         super().__init__(provider)
         self.users : list[User] = []
+        # Loaded on first use: only acc_weak_credentials needs the dictionary,
+        # and reading it takes seconds and more than 100 MB of memory.
+        self._common_password_hashes = None
         self.__get_users__()
-        self.__check_weak_passwords__()
         self.__get_user_tokens__()
 
     def _load_common_password_hashes_(self, file):
@@ -18,17 +23,16 @@ class ACCService(OpennebulaService):
         with open(filepath, 'r', encoding='utf-8', errors='ignore') as file:
             return {hashlib.sha256(line.strip().encode()).hexdigest() for line in file}
 
-    def _is_weak_password_(self, user_hash, common_hashes):
-        return user_hash in common_hashes
-
-    def __check_weak_passwords__(self):
+    def is_password_in_common_list(self, user) -> bool:
         """
-        Check if users have weak passwords by comparing against common password hashes.
-        Updates the weak_password field for each user.
+        Check if the password hash of the user is the hash of a common password.
+        The dictionary of common passwords is loaded the first time it is needed.
         """
-        common_hashes = self._load_common_password_hashes_('10-million-password-list-top-1000000.txt')
-        for user in self.users:
-            user.weak_password = self._is_weak_password_(user.password, common_hashes)
+        if self._common_password_hashes is None:
+            self._common_password_hashes = self._load_common_password_hashes_(
+                COMMON_PASSWORDS_FILE
+            )
+        return user.password in self._common_password_hashes
 
     def __get_users__(self):
         """
@@ -45,7 +49,6 @@ class ACCService(OpennebulaService):
                     group=user.GNAME,
                     auth_driver=user.AUTH_DRIVER,
                     enabled=user.ENABLED,
-                    weak_password=False,
                     tokens=[]
                 ))
         except Exception as error:
@@ -84,6 +87,4 @@ class User(BaseModel):
     group: str
     auth_driver: str
     enabled: bool
-    # Result of a check, not a property of the user: kept out of the resource
-    weak_password: bool = Field(exclude=True, repr=False)
     tokens: list[dict] = Field(exclude=True, repr=False)

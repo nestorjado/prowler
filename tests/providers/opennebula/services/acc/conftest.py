@@ -38,7 +38,7 @@ def make_user(
     auth_driver="core",
     group="users",
     gid=None,
-    weak_password=False,
+    password=PASSWORD_HASH,
 ):
     with _mocked_provider():
         acc_service = importlib.import_module(ACC_SERVICE_MODULE)
@@ -46,23 +46,35 @@ def make_user(
         id=user_id,
         gid=gid if gid is not None else [1],
         name=name,
-        password=PASSWORD_HASH,
+        password=password,
         group=group,
         auth_driver=auth_driver,
         enabled=True,
-        weak_password=weak_password,
         tokens=tokens or [],
     )
 
 
-def make_acc_client(users):
+def make_acc_client(users, users_with_common_password=()):
+    """A mocked acc client.
+
+    ``users_with_common_password`` holds the names of the users whose password
+    the client reports as found in the list of common passwords.
+    """
     acc_client = mock.MagicMock()
     acc_client.users = users
+    acc_client.is_password_in_common_list.side_effect = lambda user: (
+        user.name in users_with_common_password
+    )
     return acc_client
 
 
 def make_api_user(
-    user_id="2", name=USER_NAME, group_ids=None, group="users", password=PASSWORD_HASH
+    user_id="2",
+    name=USER_NAME,
+    group_ids=None,
+    group="users",
+    password=PASSWORD_HASH,
+    auth_driver="core",
 ):
     """A user as returned in ``userpool.info().USER``."""
     return SimpleNamespace(
@@ -71,7 +83,7 @@ def make_api_user(
         NAME=name,
         PASSWORD=password,
         GNAME=group,
-        AUTH_DRIVER="core",
+        AUTH_DRIVER=auth_driver,
         ENABLED=True,
     )
 
@@ -106,8 +118,11 @@ def make_acc_service(pool_users, users_info, common_password_hashes=None):
     provider.session.client.user.info.side_effect = lambda user_id: users_info[user_id]
     with _mocked_provider(provider):
         acc_service = importlib.import_module(ACC_SERVICE_MODULE)
-        with _without_password_dictionary(acc_service, common_password_hashes):
-            return acc_service.ACCService(provider)
+        service = acc_service.ACCService(provider)
+    if common_password_hashes is not None:
+        # Stands for the dictionary, which the service loads on first use
+        service._common_password_hashes = set(common_password_hashes)
+    return service
 
 
 def user_xml(user_id=2, name=USER_NAME, password=PASSWORD_HASH, tokens=()):

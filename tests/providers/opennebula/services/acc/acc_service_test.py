@@ -1,7 +1,12 @@
 import hashlib
+from unittest import mock
 
-from tests.providers.opennebula.opennebula_fixtures import parse_api_xml
+from tests.providers.opennebula.opennebula_fixtures import (
+    import_service_module,
+    parse_api_xml,
+)
 from tests.providers.opennebula.services.acc.conftest import (
+    ACC_SERVICE_MODULE,
     EXPIRING_TOKEN_VALUE,
     NON_EXPIRING_TOKEN_VALUE,
     PASSWORD_HASH,
@@ -18,6 +23,10 @@ from tests.providers.opennebula.services.acc.conftest import (
 )
 
 TOKEN_VALUES = [NON_EXPIRING_TOKEN_VALUE, EXPIRING_TOKEN_VALUE]
+
+
+def acc_service_module_constant(name):
+    return getattr(import_service_module(ACC_SERVICE_MODULE), name)
 
 
 class TestACCService:
@@ -103,7 +112,7 @@ class TestACCService:
         assert make_user(user_id=2).id == "2"
         assert make_user(user_id="2").id == "2"
 
-    def test_weak_passwords_are_flagged(self):
+    def test_is_password_in_common_list(self):
         weak_hash = hashlib.sha256(b"letmein").hexdigest()
 
         acc_service = make_acc_service(
@@ -115,7 +124,38 @@ class TestACCService:
             common_password_hashes={weak_hash},
         )
 
-        assert [user.weak_password for user in acc_service.users] == [True, False]
+        assert [
+            acc_service.is_password_in_common_list(user) for user in acc_service.users
+        ] == [True, False]
+
+    # H015: the dictionary is read only when a check asks for it, and once.
+    def test_common_passwords_are_loaded_on_first_use(self):
+        weak_hash = hashlib.sha256(b"letmein").hexdigest()
+        acc_service_module = import_service_module(ACC_SERVICE_MODULE)
+
+        with mock.patch.object(
+            acc_service_module.ACCService,
+            "_load_common_password_hashes_",
+            return_value={weak_hash},
+        ) as load_dictionary:
+            acc_service = make_acc_service(
+                pool_users=[make_api_user(password=weak_hash)],
+                users_info={2: make_api_user_info()},
+            )
+            assert load_dictionary.call_count == 0
+
+            assert acc_service.is_password_in_common_list(acc_service.users[0])
+            assert acc_service.is_password_in_common_list(acc_service.users[0])
+            assert load_dictionary.call_count == 1
+
+    def test_common_passwords_file_is_readable(self):
+        acc_service = make_acc_service(pool_users=[], users_info={})
+
+        hashes = acc_service._load_common_password_hashes_(
+            acc_service_module_constant("COMMON_PASSWORDS_FILE")
+        )
+
+        assert hashlib.sha256(b"123456").hexdigest() in hashes
 
     # The same service on objects parsed by pyone, with the types of the real
     # binding: numeric IDs, a list of tokens and the expiration time as text.

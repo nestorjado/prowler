@@ -17,7 +17,7 @@ class acc_weak_credentials(Check):
             report.status_extended = (
                 f"User {user.name} has a strong password."
             )
-            if user.weak_password:
+            if acc_client.is_password_in_common_list(user):
                 report.status = "FAIL"
                 report.status_extended = (
                     f"User {user.name} has a weak password."

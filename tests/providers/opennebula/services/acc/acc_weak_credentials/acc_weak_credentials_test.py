@@ -11,8 +11,8 @@ MODULE = "prowler.providers.opennebula.services.acc.acc_weak_credentials.acc_wea
 CLASS = "acc_weak_credentials"
 
 
-def run_with_users(users):
-    return run_check(MODULE, CLASS, make_acc_client(users))
+def run_with_users(users, users_with_common_password=()):
+    return run_check(MODULE, CLASS, make_acc_client(users, users_with_common_password))
 
 
 class TestAccWeakCredentials:
@@ -22,7 +22,7 @@ class TestAccWeakCredentials:
         assert len(result) == 0
 
     def test_password_not_in_dictionary_pass(self):
-        result = run_with_users([make_user(name="alice", weak_password=False)])
+        result = run_with_users([make_user(name="alice")])
 
         assert len(result) == 1
         assert result[0].status == "PASS"
@@ -30,7 +30,7 @@ class TestAccWeakCredentials:
         assert result[0].resource_name == "alice"
 
     def test_password_in_dictionary_fail(self):
-        result = run_with_users([make_user(name="alice", weak_password=True)])
+        result = run_with_users([make_user(name="alice")], ["alice"])
 
         assert len(result) == 1
         assert result[0].status == "FAIL"
@@ -39,14 +39,16 @@ class TestAccWeakCredentials:
     def test_one_finding_per_user(self):
         result = run_with_users(
             [
-                make_user(name="alice", user_id="2", weak_password=True),
-                make_user(name="bob", user_id="3", weak_password=False),
-            ]
+                make_user(name="alice", user_id="2"),
+                make_user(name="bob", user_id="3"),
+            ],
+            ["alice"],
         )
 
         assert [finding.status for finding in result] == ["FAIL", "PASS"]
 
     def test_report_does_not_leak_password_hash(self):
-        result = run_with_users([make_user(name="alice", weak_password=True)])
+        result = run_with_users([make_user(name="alice")], ["alice"])
 
         assert leaked_fragments(serialize_report(result[0]), [PASSWORD_HASH], 8) == []
+        assert "weak_password" not in result[0].resource
