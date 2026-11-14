@@ -1,0 +1,63 @@
+from types import SimpleNamespace
+from unittest import mock
+
+from tests.providers.opennebula.opennebula_fixtures import (
+    import_service_module,
+    set_mocked_opennebula_provider,
+)
+
+NETWORK_SERVICE_MODULE = "prowler.providers.opennebula.services.network.network_service"
+
+VNET_NAME = "private-net"
+
+
+def make_vnet(public_ips=False, name=VNET_NAME, vnet_id="5"):
+    network_service = import_service_module(NETWORK_SERVICE_MODULE)
+    return network_service.VNet(
+        id=vnet_id,
+        name=name,
+        bridge="br0",
+        vn_mad="bridge",
+        uid="0",
+        gid="0",
+        public_ips=public_ips,
+    )
+
+
+def make_network_client(vnets):
+    network_client = mock.MagicMock()
+    network_client.vnets = vnets
+    return network_client
+
+
+def ipv4_range_xml(first_ip, size, ar_id=0):
+    return (
+        f"<AR><AR_ID>{ar_id}</AR_ID><IP>{first_ip}</IP><SIZE>{size}</SIZE>"
+        "<TYPE>IP4</TYPE></AR>"
+    )
+
+
+def ipv6_range_xml(size=100, ar_id=1):
+    """An address range with IPv6 only: it has no IP element."""
+    return (
+        f"<AR><AR_ID>{ar_id}</AR_ID><SIZE>{size}</SIZE><TYPE>IP6</TYPE>"
+        "<GLOBAL_PREFIX>2001:db8::</GLOBAL_PREFIX></AR>"
+    )
+
+
+def vnet_xml(address_ranges="", vnet_id=5, name=VNET_NAME):
+    """XML of a virtual network as the OpenNebula API returns it."""
+    return (
+        f"<VNET><ID>{vnet_id}</ID><UID>0</UID><GID>0</GID><UNAME>oneadmin</UNAME>"
+        f"<GNAME>oneadmin</GNAME><NAME>{name}</NAME><BRIDGE>br0</BRIDGE>"
+        f"<VN_MAD>bridge</VN_MAD><AR_POOL>{address_ranges}</AR_POOL>"
+        "<TEMPLATE/></VNET>"
+    )
+
+
+def make_network_service(api_vnets):
+    """Build a real NetworkService on top of a mocked OpenNebula API client."""
+    network_service = import_service_module(NETWORK_SERVICE_MODULE)
+    provider = set_mocked_opennebula_provider()
+    provider.session.client.vnpool.info.return_value = SimpleNamespace(VNET=api_vnets)
+    return network_service.NetworkService(provider)

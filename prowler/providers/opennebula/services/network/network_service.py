@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 from prowler.lib.logger import logger
 import ipaddress
 
@@ -13,11 +13,15 @@ class NetworkService(OpennebulaService):
         try:
             vnpool = self.client.vnpool.info(-2, -1, -1)  
             for vn in vnpool.VNET:
+                ar_pool = getattr(vn, "AR_POOL", None)
+                # An address range with IPv6 only has no IP: it is skipped
+                # (IPv6 ranges are not evaluated).
                 address_ranges = [
                     {
                         "ip_start": ar.IP,
                         "size": ar.SIZE
-                    } for ar in vn.AR_POOL.AR
+                    } for ar in (getattr(ar_pool, "AR", None) or [])
+                    if getattr(ar, "IP", None)
                 ]
                 self.vnets.append(VNet(
                     id=vn.ID,
@@ -49,10 +53,11 @@ class NetworkService(OpennebulaService):
         return any(ip in private_range for private_range in private_ranges)
 
 class VNet(BaseModel):
-    id: str
+    # The API binding returns the ID, the owner and the group as numbers
+    id: ApiText
     name: str
     bridge: str
     vn_mad: str
-    uid: str
-    gid: str
+    uid: ApiText
+    gid: ApiText
     public_ips: bool
