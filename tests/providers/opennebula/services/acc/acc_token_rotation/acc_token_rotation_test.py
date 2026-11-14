@@ -1,5 +1,3 @@
-import json
-
 from tests.providers.opennebula.services.acc.conftest import (
     EXPIRING_TOKEN_VALUE,
     NON_EXPIRING_TOKEN_VALUE,
@@ -15,6 +13,7 @@ from tests.providers.opennebula.services.acc.conftest import (
     make_user,
     non_expiring_token,
     run_check,
+    serialize_report,
 )
 
 MODULE = (
@@ -97,7 +96,7 @@ class TestAccTokenRotation:
     def test_report_does_not_leak_token(self):
         result = run_with_tokens([non_expiring_token(), expiring_token()])
 
-        serialized_report = json.dumps(vars(result[0]), default=vars)
+        serialized_report = serialize_report(result[0])
 
         assert USER_NAME in serialized_report
         assert leaked_fragments(serialized_report, TOKEN_VALUES) == []

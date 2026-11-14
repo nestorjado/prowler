@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from prowler.providers.opennebula.lib.service.service import OpennebulaService
 from prowler.lib.logger import logger
 
@@ -35,7 +35,10 @@ class Template(BaseModel):
     name: str
     uname: str
     gname: str
-    context: dict
-    user_inputs: dict
+    # May hold secrets (CONTEXT values, defaults of USER_INPUTS): used by the
+    # checks, but kept out of dict() and repr() so they never reach the report
+    # resource, the output files or the logs.
+    context: dict = Field(exclude=True, repr=False)
+    user_inputs: dict = Field(exclude=True, repr=False)
     os: dict
-    template_raw: dict
+    template_raw: dict = Field(exclude=True, repr=False)

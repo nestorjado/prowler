@@ -2,7 +2,9 @@ import importlib
 from types import SimpleNamespace
 from unittest import mock
 
-from tests.providers.opennebula.opennebula_fixtures import (
+from tests.providers.opennebula.opennebula_fixtures import (  # noqa: F401
+    leaked_fragments,
+    serialize_report,
     set_mocked_opennebula_provider,
 )
 
@@ -107,25 +109,6 @@ def run_check(module_path, class_name, acc_client):
             check_module = importlib.import_module(module_path)
             check = getattr(check_module, class_name)()
             return check.execute()
-
-
-def token_fragments(token_value, min_length=3):
-    """Every substring of the token with at least ``min_length`` characters."""
-    return {
-        token_value[start:end]
-        for start in range(len(token_value))
-        for end in range(start + min_length, len(token_value) + 1)
-    }
-
-
-def leaked_fragments(text, token_values, min_length=3):
-    """Fragments of any of the tokens that appear in ``text``."""
-    return sorted(
-        fragment
-        for token_value in token_values
-        for fragment in token_fragments(token_value, min_length)
-        if fragment in text
-    )
 
 
 def _mocked_provider(provider=None):
