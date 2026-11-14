@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 from prowler.lib.logger import logger
 
 class HostService(OpennebulaService):
@@ -15,8 +15,13 @@ class HostService(OpennebulaService):
                 online = str(host.STATE) == "2"
                 healthy = online
                 version = None
-                if hasattr(host, "TEMPLATE") and hasattr(host.TEMPLATE, "VERSION"):
-                    version = host.TEMPLATE.VERSION
+                template = getattr(host, "TEMPLATE", None)
+                if isinstance(template, dict):
+                    # pyone returns the template as a dict
+                    version = template.get("VERSION")
+                elif hasattr(template, "VERSION"):
+                    version = template.VERSION
+                host_share = getattr(host, "HOST_SHARE", None)
                 self.hosts.append(Host(
                     id=host.ID,
                     name=host.NAME,
@@ -24,21 +29,28 @@ class HostService(OpennebulaService):
                     im_mad=host.IM_MAD,
                     vm_mad=host.VM_MAD,
                     version=version,
-                    total_cpu=int(host.HOST_SHARE.MAX_CPU) if hasattr(host.HOST_SHARE, "MAX_CPU") else None,
-                    used_cpu=int(host.HOST_SHARE.CPU_USAGE) if hasattr(host.HOST_SHARE, "CPU_USAGE") else None,
-                    total_mem=int(host.HOST_SHARE.MAX_MEM) if hasattr(host.HOST_SHARE, "MAX_MEM") else None,
-                    used_mem=int(host.HOST_SHARE.MEM_USAGE) if hasattr(host.HOST_SHARE, "MEM_USAGE") else None,
-                    running_vms=int(host.HOST_SHARE.RUNNING_VMS) if hasattr(host.HOST_SHARE, "RUNNING_VMS") else None,
+                    total_cpu=self.__int_or_none__(host_share, "MAX_CPU"),
+                    used_cpu=self.__int_or_none__(host_share, "CPU_USAGE"),
+                    total_mem=self.__int_or_none__(host_share, "MAX_MEM"),
+                    used_mem=self.__int_or_none__(host_share, "MEM_USAGE"),
+                    running_vms=self.__int_or_none__(host_share, "RUNNING_VMS"),
                     online=online,
                     healthy=healthy
                 ))
         except Exception as error:
             logger.error(f"Error al obtener información de hosts: {error}")
 
+    @staticmethod
+    def __int_or_none__(host_share, attribute):
+        """Value of a HOST_SHARE attribute as int, or None when it is missing."""
+        value = getattr(host_share, attribute, None)
+        return int(value) if value is not None else None
+
 class Host(BaseModel):
-    id: str
+    # The API binding returns the ID and the state as numbers
+    id: ApiText
     name: str
-    state: str
+    state: ApiText
     im_mad: str
     vm_mad: str
     version: str | None = None
