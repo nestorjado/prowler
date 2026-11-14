@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
 from prowler.lib.logger import logger
 
 class VMService(OpennebulaService):
@@ -35,7 +35,7 @@ class VMService(OpennebulaService):
                 ))
 
         except Exception as error:
-            logger.error(f"Error al obtener máquinas virtuales: {error}")
+            logger.error(f"Error al obtener máquinas virtuales: {describe_error(error)}")
 
 class VM(BaseModel):
     # The API binding returns the ID and the state as numbers

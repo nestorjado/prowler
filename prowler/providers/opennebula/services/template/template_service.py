@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
 from prowler.lib.logger import logger
 
 class TemplateService(OpennebulaService):
@@ -29,7 +29,7 @@ class TemplateService(OpennebulaService):
                     template_raw=template_raw
                 ))
         except Exception as error:
-            logger.error(f"Error al obtener plantillas de VM: {error}")
+            logger.error(f"Error al obtener plantillas de VM: {describe_error(error)}")
 
 class Template(BaseModel):
     # The API binding returns the ID as a number

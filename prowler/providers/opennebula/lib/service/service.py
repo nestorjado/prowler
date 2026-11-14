@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, ValidationError
 
 from prowler.providers.opennebula.opennebula_provider import OpennebulaProvider
 
@@ -16,6 +16,22 @@ def _number_to_text(value: Any) -> Any:
 # states...). Pydantic 2 does not convert numbers to text by itself, and the
 # validation error would leave the service without resources.
 ApiText = Annotated[str, BeforeValidator(_number_to_text)]
+
+
+def describe_error(error: Exception) -> str:
+    """Describe an error for the log without any value of the resource.
+
+    The text of an exception may quote the data that caused it: a pydantic
+    validation error includes the value received, which can be a password
+    hash or a CONTEXT with secrets. Only the type of the error is given and,
+    for validation errors, the names of the fields that failed.
+    """
+    if isinstance(error, ValidationError):
+        fields = sorted(
+            {".".join(str(part) for part in detail["loc"]) for detail in error.errors()}
+        )
+        return f"{type(error).__name__} in field(s): {', '.join(fields)}"
+    return type(error).__name__
 
 
 class OpennebulaService:

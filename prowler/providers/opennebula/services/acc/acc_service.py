@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
 from prowler.lib.logger import logger
 import hashlib
 import os
@@ -52,7 +52,7 @@ class ACCService(OpennebulaService):
                     tokens=[]
                 ))
         except Exception as error:
-            logger.error(f"Error al obtener usuarios: {error}")
+            logger.error(f"Error al obtener usuarios: {describe_error(error)}")
 
     @staticmethod
     def __expiration_as_int__(expiration_time):
@@ -88,7 +88,7 @@ class ACCService(OpennebulaService):
                         })
                 user.tokens = tokens
             except Exception as error:
-                logger.error(f"Error obteniendo tokens del usuario {user.name}: {error}")
+                logger.error(f"Error obteniendo tokens del usuario {user.name}: {describe_error(error)}")
 
 class User(BaseModel):
     id: ApiText

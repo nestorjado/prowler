@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
 from prowler.lib.logger import logger
 
 class HostService(OpennebulaService):
@@ -38,7 +38,7 @@ class HostService(OpennebulaService):
                     healthy=healthy
                 ))
         except Exception as error:
-            logger.error(f"Error al obtener información de hosts: {error}")
+            logger.error(f"Error al obtener información de hosts: {describe_error(error)}")
 
     @staticmethod
     def __int_or_none__(host_share, attribute):

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
 from prowler.lib.logger import logger
 import ipaddress
 
@@ -33,7 +33,7 @@ class NetworkService(OpennebulaService):
                     public_ips=self.__has_public_ips__(address_ranges)
                 ))
         except Exception as error:
-            logger.error(f"Error retrieving VNets: {error}")
+            logger.error(f"Error retrieving VNets: {describe_error(error)}")
 
     def __has_public_ips__(self, address_ranges):
         for ar in address_ranges:
