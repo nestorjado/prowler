@@ -52,3 +52,49 @@ class TestAccWeakCredentials:
 
         assert leaked_fragments(serialize_report(result[0]), [PASSWORD_HASH], 8) == []
         assert "weak_password" not in result[0].resource
+
+    # H014: not being in the list does not make a password strong.
+    def test_pass_message_does_not_claim_a_strong_password(self):
+        result = run_with_users([make_user(name="alice")])
+
+        assert result[0].status == "PASS"
+        assert "strong" not in result[0].status_extended.lower().replace(
+            "not prove that the password is strong", ""
+        )
+        assert "common passwords" in result[0].status_extended
+
+    # H014: only the core driver stores a password hash in OpenNebula.
+    def test_user_with_external_driver_manual(self):
+        result = run_with_users(
+            [make_user(name="carol", auth_driver="ldap")], ["carol"]
+        )
+
+        assert len(result) == 1
+        assert result[0].status == "MANUAL"
+        assert "carol" in result[0].status_extended
+        assert "ldap" in result[0].status_extended
+
+    def test_external_driver_is_not_compared_with_the_dictionary(self):
+        acc_client = make_acc_client([make_user(name="carol", auth_driver="x509")])
+
+        run_check(MODULE, CLASS, acc_client)
+
+        assert acc_client.is_password_in_common_list.call_count == 0
+
+    def test_mixed_drivers(self):
+        result = run_with_users(
+            [
+                make_user(name="alice", user_id="2"),
+                make_user(name="bob", user_id="3"),
+                make_user(name="carol", user_id="4", auth_driver="ldap"),
+                make_user(name="serveradmin", user_id="1", auth_driver="server_cipher"),
+            ],
+            ["alice"],
+        )
+
+        assert [finding.status for finding in result] == [
+            "FAIL",
+            "PASS",
+            "MANUAL",
+            "MANUAL",
+        ]
