@@ -130,3 +130,40 @@ class TestAccTokenRotation:
         assert len(result) == 1
         assert result[0].status == "FAIL"
         assert USER_NAME in result[0].status_extended
+
+    def test_several_tokens_expiration_as_string_fail(self):
+        acc_service = make_acc_service(
+            pool_users=[
+                SimpleNamespace(
+                    ID="2",
+                    GROUPS=SimpleNamespace(ID=[1]),
+                    NAME=USER_NAME,
+                    PASSWORD="0" * 64,
+                    GNAME="users",
+                    AUTH_DRIVER="core",
+                    ENABLED=True,
+                )
+            ],
+            users_info={
+                2: SimpleNamespace(
+                    LOGIN_TOKEN=[
+                        SimpleNamespace(
+                            TOKEN=NON_EXPIRING_TOKEN_VALUE, EXPIRATION_TIME="-1"
+                        ),
+                        SimpleNamespace(
+                            TOKEN=EXPIRING_TOKEN_VALUE, EXPIRATION_TIME="3600"
+                        ),
+                    ]
+                )
+            },
+        )
+        assert [token["expiration"] for token in acc_service.users[0].tokens] == [
+            -1,
+            3600,
+        ]
+
+        result = run_check(MODULE, CLASS, acc_service)
+
+        assert len(result) == 1
+        assert result[0].status == "FAIL"
+        assert USER_NAME in result[0].status_extended

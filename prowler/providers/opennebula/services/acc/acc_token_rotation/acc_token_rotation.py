@@ -12,19 +12,26 @@ class acc_token_rotation(Check):
                 metadata=self.metadata(),
                 resource=user,
             )
-            report.status = "PASS"
-            report.status_extended = f"User {user.name} has no API tokens."
-            if hasattr(user, "tokens"):
-                for token in user.tokens:
-                    if token.get("expiration") == -1:
-                        report.status = "FAIL"
-                        report.status_extended = (
-                            f"User {user.name} has a non-expiring API token: {token.get('value')[:5]}..."
-                        )
-                    else:
-                        report.status = "PASS"
-                        report.status_extended = (
-                            f"User {user.name} has a token with expiration: {token.get('expiration')}"
-                        )
+            tokens = getattr(user, "tokens", None) or []
+            # Evaluate every token before deciding, so the result does not
+            # depend on the order in which the API returns them.
+            non_expiring_tokens = [
+                token for token in tokens if token.get("expiration") == -1
+            ]
+            # The messages never include any part of a token value.
+            if non_expiring_tokens:
+                report.status = "FAIL"
+                report.status_extended = (
+                    f"User {user.name} has {len(non_expiring_tokens)} non-expiring "
+                    f"API token(s) out of {len(tokens)}."
+                )
+            elif tokens:
+                report.status = "PASS"
+                report.status_extended = (
+                    f"User {user.name} has {len(tokens)} API token(s), all with expiration."
+                )
+            else:
+                report.status = "PASS"
+                report.status_extended = f"User {user.name} has no API tokens."
             findings.append(report)
         return findings

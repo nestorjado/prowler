@@ -61,16 +61,14 @@ class ACCService(OpennebulaService):
                 tokens = []
                 if hasattr(user_info, "LOGIN_TOKEN"):
                     login_tokens = user_info.LOGIN_TOKEN
-                    if isinstance(login_tokens, list):
-                        for token in login_tokens:
-                            tokens.append({
-                                "value": token.TOKEN,
-                                "expiration": int(token.EXPIRATION_TIME)
-                            })
-                    else:
+                    # The API returns a single object when the user has only one token
+                    if not isinstance(login_tokens, list):
+                        login_tokens = [login_tokens]
+                    for token in login_tokens:
                         tokens.append({
-                            "value": login_tokens.TOKEN,
-                            "expiration": login_tokens.EXPIRATION_TIME
+                            "value": token.TOKEN,
+                            # Always an int, whatever type the API binding returns
+                            "expiration": int(token.EXPIRATION_TIME)
                         })
                 user.tokens = tokens
             except Exception as error:
