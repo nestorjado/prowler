@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import OpennebulaService
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 from prowler.lib.logger import logger
 import hashlib
 import os
@@ -75,7 +75,7 @@ class ACCService(OpennebulaService):
                 logger.error(f"Error obteniendo tokens del usuario {user.name}: {error}")
 
 class User(BaseModel):
-    id: str
+    id: ApiText
     gid: list
     name: str
     # Secrets: used by the checks, but kept out of dict() and repr() so they

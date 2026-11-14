@@ -81,3 +81,21 @@ class TestACCService:
             assert USER_NAME in text
             assert leaked_fragments(text, TOKEN_VALUES) == []
             assert leaked_fragments(text, [PASSWORD_HASH], 8) == []
+
+    # H017 (provisional): the API binding may return the ID as an int. It must
+    # not leave the list of users empty.
+    def test_get_users_with_integer_id(self):
+        acc_service = make_acc_service(
+            pool_users=[make_api_user(user_id=2)],
+            users_info={
+                2: make_api_user_info(make_api_token(NON_EXPIRING_TOKEN_VALUE, -1))
+            },
+        )
+
+        assert len(acc_service.users) == 1
+        assert acc_service.users[0].id == "2"
+        assert len(acc_service.users[0].tokens) == 1
+
+    def test_user_id_as_integer_or_text(self):
+        assert make_user(user_id=2).id == "2"
+        assert make_user(user_id="2").id == "2"
