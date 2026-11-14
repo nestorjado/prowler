@@ -118,9 +118,15 @@ class OpennebulaProvider(Provider):
                 auth_token=auth_token
             )
         except Exception as e:
+            # Never include str(e): the parser errors quote lines of the file,
+            # which may be the credentials themselves (e.g. a one_auth file).
             raise OpennebulaCredentialsError(
-                message=f"Error reading credentials file: {str(e)}"
-            )
+                message=(
+                    f"Error reading credentials file ({type(e).__name__}). "
+                    "Expected an INI file with an [opennebula] section and the "
+                    "keys endpoint, username and auth_token."
+                )
+            ) from None
 
     def print_credentials(self):
         """Print the provider's credentials information."""

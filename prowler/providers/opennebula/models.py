@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict
 from pyone import OneServer
 from prowler.lib.check.models import Check_Report
@@ -8,10 +8,11 @@ from prowler.config.config import output_file_timestamp
 @dataclass
 class OpennebulaSession:
     """Class to hold the Opennebula session information"""
-    client: OneServer 
+    client: OneServer
     endpoint: str
     username: str
-    auth_token: str
+    # Secret: kept out of repr() so it cannot end up in a log
+    auth_token: str = field(repr=False)
 
 @dataclass
 class OpennebulaIdentity:
