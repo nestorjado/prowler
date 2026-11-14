@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from prowler.providers.opennebula.lib.service.service import OpennebulaService
 from prowler.lib.logger import logger
 import hashlib
@@ -78,9 +78,11 @@ class User(BaseModel):
     id: str
     gid: list
     name: str
-    password: str
+    # Secrets: used by the checks, but kept out of dict() and repr() so they
+    # never reach the report resource, the output files or the logs.
+    password: str = Field(exclude=True, repr=False)
     group: str
     auth_driver: str
     enabled: bool
     weak_password: bool
-    tokens: list[dict]
+    tokens: list[dict] = Field(exclude=True, repr=False)

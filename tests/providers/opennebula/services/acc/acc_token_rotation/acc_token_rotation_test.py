@@ -1,14 +1,17 @@
 import json
-from types import SimpleNamespace
 
 from tests.providers.opennebula.services.acc.conftest import (
     EXPIRING_TOKEN_VALUE,
     NON_EXPIRING_TOKEN_VALUE,
+    PASSWORD_HASH,
     USER_NAME,
     expiring_token,
     leaked_fragments,
     make_acc_client,
     make_acc_service,
+    make_api_token,
+    make_api_user,
+    make_api_user_info,
     make_user,
     non_expiring_token,
     run_check,
@@ -90,7 +93,7 @@ class TestAccTokenRotation:
 
             assert leaked_fragments(result[0].status_extended, TOKEN_VALUES) == []
 
-    # H009: no part of a token may reach the serialized report (resource included).
+    # H009: no secret may reach the serialized report (resource included).
     def test_report_does_not_leak_token(self):
         result = run_with_tokens([non_expiring_token(), expiring_token()])
 
@@ -98,28 +101,24 @@ class TestAccTokenRotation:
 
         assert USER_NAME in serialized_report
         assert leaked_fragments(serialized_report, TOKEN_VALUES) == []
+        assert leaked_fragments(serialized_report, [PASSWORD_HASH], 8) == []
+        assert sorted(result[0].resource) == [
+            "auth_driver",
+            "enabled",
+            "gid",
+            "group",
+            "id",
+            "name",
+            "weak_password",
+        ]
 
     # H016 (provisional): with a single token the API value is not converted to
     # int, so an EXPIRATION_TIME received as the text "-1" must still be a FAIL.
     def test_single_token_expiration_as_string_fail(self):
         acc_service = make_acc_service(
-            pool_users=[
-                SimpleNamespace(
-                    ID="2",
-                    GROUPS=SimpleNamespace(ID=[1]),
-                    NAME=USER_NAME,
-                    PASSWORD="0" * 64,
-                    GNAME="users",
-                    AUTH_DRIVER="core",
-                    ENABLED=True,
-                )
-            ],
+            pool_users=[make_api_user()],
             users_info={
-                2: SimpleNamespace(
-                    LOGIN_TOKEN=SimpleNamespace(
-                        TOKEN=NON_EXPIRING_TOKEN_VALUE, EXPIRATION_TIME="-1"
-                    )
-                )
+                2: make_api_user_info(make_api_token(NON_EXPIRING_TOKEN_VALUE, "-1"))
             },
         )
         assert len(acc_service.users) == 1
@@ -133,26 +132,12 @@ class TestAccTokenRotation:
 
     def test_several_tokens_expiration_as_string_fail(self):
         acc_service = make_acc_service(
-            pool_users=[
-                SimpleNamespace(
-                    ID="2",
-                    GROUPS=SimpleNamespace(ID=[1]),
-                    NAME=USER_NAME,
-                    PASSWORD="0" * 64,
-                    GNAME="users",
-                    AUTH_DRIVER="core",
-                    ENABLED=True,
-                )
-            ],
+            pool_users=[make_api_user()],
             users_info={
-                2: SimpleNamespace(
-                    LOGIN_TOKEN=[
-                        SimpleNamespace(
-                            TOKEN=NON_EXPIRING_TOKEN_VALUE, EXPIRATION_TIME="-1"
-                        ),
-                        SimpleNamespace(
-                            TOKEN=EXPIRING_TOKEN_VALUE, EXPIRATION_TIME="3600"
-                        ),
+                2: make_api_user_info(
+                    [
+                        make_api_token(NON_EXPIRING_TOKEN_VALUE, "-1"),
+                        make_api_token(EXPIRING_TOKEN_VALUE, "3600"),
                     ]
                 )
             },

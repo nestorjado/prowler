@@ -13,6 +13,8 @@ USER_NAME = "alice"
 # fragment of them cannot show up in a message by coincidence.
 NON_EXPIRING_TOKEN_VALUE = "Zq7Xw9Kp4VjT2mNb8RhL"
 EXPIRING_TOKEN_VALUE = "Gf5Yd3Hs6WcU1nBx0PkM"
+# Stands for the SHA-256 hash that OpenNebula stores for the "core" driver.
+PASSWORD_HASH = "9b74c9897bac770ffc029102a200c5de" * 2
 
 
 def make_token(value, expiration):
@@ -34,7 +36,7 @@ def make_user(tokens=None, name=USER_NAME, user_id="2"):
         id=user_id,
         gid=[1],
         name=name,
-        password="0" * 64,
+        password=PASSWORD_HASH,
         group="users",
         auth_driver="core",
         enabled=True,
@@ -47,6 +49,34 @@ def make_acc_client(users):
     acc_client = mock.MagicMock()
     acc_client.users = users
     return acc_client
+
+
+def make_api_user(user_id="2", name=USER_NAME, group_ids=None, group="users"):
+    """A user as returned in ``userpool.info().USER``."""
+    return SimpleNamespace(
+        ID=user_id,
+        GROUPS=SimpleNamespace(ID=group_ids or [1]),
+        NAME=name,
+        PASSWORD=PASSWORD_HASH,
+        GNAME=group,
+        AUTH_DRIVER="core",
+        ENABLED=True,
+    )
+
+
+def make_api_token(value, expiration):
+    """A login token as returned in ``user.info(id).LOGIN_TOKEN``."""
+    return SimpleNamespace(TOKEN=value, EXPIRATION_TIME=expiration)
+
+
+def make_api_user_info(login_tokens=None):
+    """A user as returned by ``user.info(id)``.
+
+    ``login_tokens`` is a single token, a list of tokens or None (no tokens).
+    """
+    if login_tokens is None:
+        return SimpleNamespace()
+    return SimpleNamespace(LOGIN_TOKEN=login_tokens)
 
 
 def make_acc_service(pool_users, users_info):
