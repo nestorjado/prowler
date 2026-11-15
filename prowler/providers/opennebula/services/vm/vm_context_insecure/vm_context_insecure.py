@@ -1,11 +1,13 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.vm.vm_client import vm_client
 
 class vm_context_insecure(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), vm_client)
         logger.info("Checking for OpenNebula VMs with insecure secrets in CONTEXT...")
 
         sensitive_keys = ["SSH_PRIVATE_KEY", "DB_PASSWORD", "API_KEY", "SECRET_KEY"]

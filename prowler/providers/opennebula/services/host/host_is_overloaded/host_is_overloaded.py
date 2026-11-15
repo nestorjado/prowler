@@ -1,6 +1,9 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
-from prowler.providers.opennebula.lib.service.service import config_number
+from prowler.providers.opennebula.lib.service.service import (
+    config_number,
+    unread_findings,
+)
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.host.host_client import host_client
 
@@ -13,7 +16,8 @@ DEFAULT_MEMORY_USAGE_THRESHOLD = 0.9
 
 class host_is_overloaded(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), host_client)
         logger.info("Checking for OpenNebula hosts with resource overuse or imbalance...")
         cpu_threshold = config_number(
             host_client.audit_config,

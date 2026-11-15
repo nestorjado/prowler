@@ -1,11 +1,13 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.host.host_client import host_client
 
 class host_is_offline(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), host_client)
         logger.info("Checking for OpenNebula hosts that are offline or in error state...")
         for host in host_client.hosts:
             report = Check_Report_OpenNebula(

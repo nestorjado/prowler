@@ -1,5 +1,6 @@
 from prowler.lib.check.models import Check
 from prowler.lib.logger import logger
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.oneke.oneke_client import oneke_client
 
@@ -15,7 +16,8 @@ KNOWN_STATES = frozenset(range(16))
 
 class oneke_service_not_running(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), oneke_client)
         logger.info("Checking the state of the OneKE services...")
         for service in oneke_client.services:
             report = Check_Report_OpenNebula(

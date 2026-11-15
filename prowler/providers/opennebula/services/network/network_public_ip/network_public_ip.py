@@ -1,11 +1,13 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.network.network_client import network_client
 
 class network_public_ip(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), network_client)
         logger.info("Checking for VNets using public IP addresses...")
         for vnet in network_client.vnets:
             report = Check_Report_OpenNebula(

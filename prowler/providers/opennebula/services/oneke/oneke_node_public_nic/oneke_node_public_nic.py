@@ -1,5 +1,6 @@
 from prowler.lib.check.models import Check
 from prowler.lib.logger import logger
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.oneke.oneke_client import oneke_client
 from prowler.providers.opennebula.services.oneke.oneke_service import ROLE_VNF
@@ -11,7 +12,8 @@ EXPOSED_BY_DESIGN_ROLES = frozenset({ROLE_VNF})
 
 class oneke_node_public_nic(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), oneke_client)
         logger.info("Checking for OneKE nodes with public addresses...")
         for service in oneke_client.services:
             for role in service.roles:

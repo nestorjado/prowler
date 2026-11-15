@@ -1,6 +1,9 @@
 from prowler.lib.check.models import Check
 from prowler.lib.logger import logger
-from prowler.providers.opennebula.lib.service.service import config_number
+from prowler.providers.opennebula.lib.service.service import (
+    config_number,
+    unread_findings,
+)
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.oneke.oneke_client import oneke_client
 from prowler.providers.opennebula.services.oneke.oneke_service import (
@@ -18,7 +21,8 @@ DEFAULT_MIN_VNF_NODES = 2
 
 class oneke_control_plane_not_ha(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), oneke_client)
         logger.info("Checking the high availability of the OneKE control planes...")
         minimums = {
             ROLE_MASTER: config_number(

@@ -79,6 +79,7 @@ READ_ONLY_METHODS = frozenset(
 
 # Error codes of the OpenNebula API
 ERROR_AUTHENTICATION = 0x0100
+ERROR_AUTHORIZATION = 0x0200
 ERROR_NO_EXISTS = 0x0400
 ERROR_ACTION = 0x0800
 
@@ -387,7 +388,10 @@ def _error(message, code):
 class FakeOpenNebula:
     """The answers of the fake server, and the record of the calls received."""
 
-    def __init__(self):
+    def __init__(self, denied_methods=()):
+        # Methods answered with an authorization error, as OpenNebula does
+        # with a user that has no permission over a resource
+        self.denied_methods = frozenset(denied_methods)
         self.calls = []
         self._lock = threading.Lock()
 
@@ -400,6 +404,11 @@ class FakeOpenNebula:
             return _error(
                 f"[{method}] User couldn't be authenticated, aborting call.",
                 ERROR_AUTHENTICATION,
+            )
+        if method in self.denied_methods:
+            return _error(
+                f"[{method}] User [0] : Not authorized to perform the action.",
+                ERROR_AUTHORIZATION,
             )
         handler = getattr(self, method.replace("one.", "").replace(".", "_"))
         return handler(*params[1:])
@@ -449,13 +458,13 @@ class _RequestHandler(SimpleXMLRPCRequestHandler):
     rpc_paths = ("/", "/RPC2")
 
 
-def start_server(host="127.0.0.1", port=0):
+def start_server(host="127.0.0.1", port=0, denied_methods=()):
     """Start the fake server in a background thread.
 
     Returns the server (stop it with ``shutdown()`` and ``server_close()``),
     the object that records the calls and the endpoint of the API.
     """
-    opennebula = FakeOpenNebula()
+    opennebula = FakeOpenNebula(denied_methods)
     server = SimpleXMLRPCServer(
         (host, port), requestHandler=_RequestHandler, logRequests=False, allow_none=True
     )
@@ -481,9 +490,18 @@ def main():
         metavar="FILE",
         help="write the credentials of the fake server in this file (one_auth format)",
     )
+    parser.add_argument(
+        "--deny",
+        metavar="METHOD",
+        nargs="*",
+        default=[],
+        help="methods answered with an authorization error (e.g. one.hostpool.info)",
+    )
     arguments = parser.parse_args()
 
-    server, opennebula, endpoint = start_server(arguments.host, arguments.port)
+    server, opennebula, endpoint = start_server(
+        arguments.host, arguments.port, arguments.deny
+    )
     print(f"Fake OpenNebula {OPENNEBULA_VERSION} listening on {endpoint}")
     if arguments.one_auth:
         write_one_auth(arguments.one_auth)

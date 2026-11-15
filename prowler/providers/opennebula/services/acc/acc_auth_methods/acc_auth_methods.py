@@ -1,5 +1,6 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.acc.acc_client import acc_client
 
@@ -30,7 +31,8 @@ def describe_users(users_by_driver: dict) -> str:
 
 class acc_auth_methods(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), acc_client)
         logger.info("Evaluating OpenNebula user authentication methods")
         core_users = []
         accepted = {}

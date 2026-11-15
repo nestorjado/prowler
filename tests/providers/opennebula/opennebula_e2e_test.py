@@ -109,9 +109,14 @@ class ProwlerRun:
         return findings
 
 
-def run_prowler(directory, password=fake.AUDITOR_PASSWORD, extra_arguments=()):
+def run_prowler(
+    directory,
+    password=fake.AUDITOR_PASSWORD,
+    extra_arguments=(),
+    denied_methods=(),
+):
     """Run ``prowler-cli.py opennebula`` against a new fake server."""
-    server, opennebula, endpoint = fake.start_server()
+    server, opennebula, endpoint = fake.start_server(denied_methods=denied_methods)
     try:
         one_auth = directory / "one_auth"
         one_auth.write_text(f"{fake.AUDITOR_NAME}:{password}\n")
@@ -253,3 +258,23 @@ class TestOpennebulaEndToEndWrongCredentials:
         assert "couldn't be authenticated" in output
         assert wrong_password[:8] not in output
         assert wrong_password[8:] not in output
+
+
+class TestOpennebulaEndToEndUnreadableResources:
+    # A user without permission over the hosts: the checks of the hosts must
+    # say that they could not be evaluated, instead of giving no findings.
+    def test_pool_that_cannot_be_read_gives_manual_findings(self, tmp_path):
+        run = run_prowler(
+            tmp_path,
+            denied_methods=["one.hostpool.info"],
+            extra_arguments=["--service", "host", "network"],
+        )
+
+        findings = run.findings()
+        assert findings["host_is_offline"] == {"127.0.0.1": "MANUAL"}
+        assert findings["host_is_overloaded"] == {"127.0.0.1": "MANUAL"}
+        # The other services are not affected
+        assert findings["network_public_ip"] == EXPECTED_FINDINGS["network_public_ip"]
+        report = run.output_text(".csv")
+        assert "could not be read" in report
+        assert "the hosts (OneAuthorizationException)" in report

@@ -1,5 +1,6 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.acc.acc_client import acc_client
 
@@ -15,7 +16,8 @@ SERVICE_AUTH_DRIVER_PREFIX = "server_"
 
 class acc_weak_credentials(Check):
     def execute(self):
-        findings = []
+        # What the service could not read is reported, not hidden
+        findings = unread_findings(self.metadata(), acc_client)
         logger.info("Checking for common passwords in OpenNebula users...")
         for user in acc_client.users:
             report = Check_Report_OpenNebula(
