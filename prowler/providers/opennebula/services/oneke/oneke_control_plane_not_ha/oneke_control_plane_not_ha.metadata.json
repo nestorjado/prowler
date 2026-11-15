@@ -1,0 +1,33 @@
+{
+  "Provider": "opennebula",
+  "CheckID": "oneke_control_plane_not_ha",
+  "CheckTitle": "Checks for OneKE services without a highly available control plane",
+  "CheckType": [],
+  "ServiceName": "oneke",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "medium",
+  "ResourceType": "OneKEService",
+  "Description": "This check reads the cardinality of the master role (the Kubernetes control plane) and of the vnf role (the load balancer in front of it) of each OneKE service, and reports the services with fewer than 3 master nodes or fewer than 2 vnf nodes.",
+  "Risk": "With a single master node, the loss of that VM or of its host stops the Kubernetes API and may lose the state of the cluster. With a single vnf node, the loss of that VM leaves the control plane and the ingress traffic unreachable even if the rest of the cluster is healthy.",
+  "RelatedUrl": "",
+  "Remediation": {
+    "Code": {
+      "CLI": "oneflow scale <service_id> master 3",
+      "NativeIaC": "",
+      "Other": "",
+      "Terraform": ""
+    },
+    "Recommendation": {
+      "Text": "Scale the vnf role to at least 2 VMs and the master role to at least 3 VMs, and give the service both virtual IPs. Place the nodes of each role on different hosts with an anti-affinity VM group.",
+      "Url": ""
+    }
+  },
+  "AdditionalURLs": [
+    "https://github.com/OpenNebula/one-apps/wiki/oneke_deploy"
+  ],
+  "Categories": [],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Only the number of nodes that OpenNebula keeps for each role is evaluated, not the health of etcd or of the Kubernetes API. The minimums can be changed in the opennebula section of the Prowler configuration file with oneke_min_master_nodes and oneke_min_vnf_nodes. The storage role is not evaluated: it is optional."
+}
