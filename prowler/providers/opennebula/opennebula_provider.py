@@ -60,11 +60,13 @@ class OpennebulaProvider(Provider):
             self.identity
         )
         
-        # Set provider configuration
-        if (config_file):
-            self._audit_config = load_and_validate_config_file(
-                self,
-                config_file,
+        # Set provider configuration: the "opennebula" section of the
+        # configuration file. Empty when there is no file or no section; the
+        # checks then use their built-in defaults.
+        self._audit_config = {}
+        if config_file:
+            self._audit_config = (
+                load_and_validate_config_file(self._type, config_file) or {}
             )
 
         # Mutelist
