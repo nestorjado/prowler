@@ -3,8 +3,15 @@ import logging
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from prowler.providers.opennebula.lib.service.service import ApiText, describe_error
-from tests.providers.opennebula.opennebula_fixtures import leaked_fragments
+from prowler.providers.opennebula.lib.service.service import (
+    ApiText,
+    describe_error,
+    installation_from_endpoint,
+)
+from tests.providers.opennebula.opennebula_fixtures import (
+    OPENNEBULA_ENDPOINT,
+    leaked_fragments,
+)
 from tests.providers.opennebula.services.template.conftest import (
     CONTEXT_PASSWORD,
     make_api_template,
@@ -32,6 +39,28 @@ class TestApiText:
             Model(id=None, context={})
         with pytest.raises(ValidationError):
             Model(id=True, context={})
+
+
+class TestInstallation:
+    def test_installation_from_endpoint(self):
+        installation = installation_from_endpoint(OPENNEBULA_ENDPOINT)
+
+        assert installation.id == OPENNEBULA_ENDPOINT
+        assert installation.name == "opennebula.test"
+
+    def test_credentials_in_the_endpoint_are_not_kept(self):
+        installation = installation_from_endpoint(
+            f"https://auditor:{SECRET}@opennebula.test/RPC2"
+        )
+
+        assert installation.id == "https://opennebula.test/RPC2"
+        assert leaked_fragments(str(installation.dict()), [SECRET]) == []
+
+    def test_endpoint_that_is_not_a_url(self):
+        installation = installation_from_endpoint(None)
+
+        assert installation.id == "opennebula"
+        assert installation.name == "opennebula"
 
 
 class TestDescribeError:

@@ -1,6 +1,7 @@
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
-from pydantic import BeforeValidator, ValidationError
+from pydantic import BaseModel, BeforeValidator, ValidationError
 
 from prowler.providers.opennebula.opennebula_provider import OpennebulaProvider
 
@@ -34,9 +35,40 @@ def describe_error(error: Exception) -> str:
     return type(error).__name__
 
 
+class Installation(BaseModel):
+    """The OpenNebula installation as a whole.
+
+    Resource of the findings of the checks that evaluate the installation and
+    not one of its resources (for example, the authentication drivers in use).
+    """
+
+    id: str
+    name: str
+
+
+def installation_from_endpoint(endpoint: Any) -> Installation:
+    """Build the installation resource from the endpoint of the API.
+
+    The ID is the endpoint and the name is its host. Credentials embedded in
+    the URL (user:password@host) are never kept.
+    """
+    endpoint = str(endpoint or "")
+    try:
+        parts = urlsplit(endpoint)
+        host = parts.hostname or ""
+        port = f":{parts.port}" if parts.port else ""
+    except ValueError:
+        host, port = "", ""
+    if not host:
+        return Installation(id="opennebula", name="opennebula")
+    scheme = f"{parts.scheme}://" if parts.scheme else ""
+    return Installation(id=f"{scheme}{host}{port}{parts.path}", name=host)
+
+
 class OpennebulaService:
     def __init__(self, provider: OpennebulaProvider):
         self.provider = provider
+        self.installation = installation_from_endpoint(provider.session.endpoint)
         self.client = provider.session.client
         self.identity = provider.identity
         self.audit_config = provider.audit_config

@@ -1,4 +1,5 @@
 from tests.providers.opennebula.services.acc.conftest import (
+    OPENNEBULA_ENDPOINT,
     PASSWORD_HASH,
     leaked_fragments,
     make_acc_client,
@@ -78,6 +79,34 @@ class TestAccAuthMethods:
         assert result[0].status == "PASS"
         assert "ldap" in result[0].status_extended
         assert "x509" in result[0].status_extended
+
+    # The check evaluates the whole installation: the resource of the finding
+    # must not be whichever user happened to be the last of the list.
+    def test_resource_is_the_installation(self):
+        result = run_with_users(
+            [
+                make_user(name="alice", user_id="2"),
+                make_user(name="bob", user_id="3"),
+            ]
+        )
+
+        assert result[0].resource_id == OPENNEBULA_ENDPOINT
+        assert result[0].resource_name == "opennebula.test"
+        assert result[0].resource == {
+            "id": OPENNEBULA_ENDPOINT,
+            "name": "opennebula.test",
+        }
+
+    def test_resource_does_not_depend_on_user_order(self):
+        users = [
+            make_user(name="alice", user_id="2"),
+            make_user(name="carol", user_id="4", auth_driver="ldap"),
+        ]
+
+        result = run_with_users(users)
+        reversed_result = run_with_users(list(reversed(users)))
+
+        assert result[0].resource == reversed_result[0].resource
 
     def test_report_does_not_leak_secrets(self):
         result = run_with_users([make_user(name="alice", user_id="2")])

@@ -2,7 +2,11 @@ import importlib
 from types import SimpleNamespace
 from unittest import mock
 
+from prowler.providers.opennebula.lib.service.service import (
+    installation_from_endpoint,
+)
 from tests.providers.opennebula.opennebula_fixtures import (  # noqa: F401
+    OPENNEBULA_ENDPOINT,
     leaked_fragments,
     serialize_report,
     set_mocked_opennebula_provider,
@@ -62,6 +66,7 @@ def make_acc_client(users, users_with_common_password=()):
     """
     acc_client = mock.MagicMock()
     acc_client.users = users
+    acc_client.installation = installation_from_endpoint(OPENNEBULA_ENDPOINT)
     acc_client.is_password_in_common_list.side_effect = lambda user: (
         user.name in users_with_common_password
     )

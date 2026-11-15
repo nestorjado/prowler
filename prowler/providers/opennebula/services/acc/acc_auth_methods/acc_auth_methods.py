@@ -24,9 +24,10 @@ class acc_auth_methods(Check):
         if not auth_drivers:
             return findings
 
+        # The check evaluates the installation as a whole, not one user
         report = Check_Report_OpenNebula(
             metadata=self.metadata(),
-            resource=user,
+            resource=acc_client.installation,
         )
 
         if auth_drivers == {"core"}:
