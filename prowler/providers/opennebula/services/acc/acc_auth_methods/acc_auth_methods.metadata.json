@@ -7,7 +7,7 @@
   "SubServiceName": "",
   "ResourceIdTemplate": "",
   "Severity": "medium",
-  "ResourceType": "Account",
+  "ResourceType": "Installation",
   "Description": "Checks the authentication methods used in the OpenNebula infrastructure.",
   "Risk": "",
   "RelatedUrl": "",
