@@ -26,5 +26,5 @@
   "Categories": [],
   "DependsOn": [],
   "RelatedTo": [],
-  "Notes": "Thresholds are conservative (>90%) and should be adjusted based on specific SLAs and workload profiles."
+  "Notes": "Thresholds are conservative (>90%) and should be adjusted based on specific SLAs and workload profiles. They can be changed in the opennebula section of the Prowler configuration file with host_cpu_usage_threshold and host_memory_usage_threshold (values between 0 and 1)."
 }

@@ -12,8 +12,8 @@ CLASS = "host_is_overloaded"
 CLIENT = "host_client"
 
 
-def run_with_hosts(hosts):
-    return run_check(MODULE, CLASS, CLIENT, make_host_client(hosts))
+def run_with_hosts(hosts, audit_config=None):
+    return run_check(MODULE, CLASS, CLIENT, make_host_client(hosts, audit_config))
 
 
 class TestHostIsOverloaded:
@@ -84,3 +84,49 @@ class TestHostIsOverloaded:
 
         assert len(result) == 1
         assert result[0].status == "PASS"
+
+    # H015: the thresholds can be set in the configuration file
+    def test_lower_cpu_threshold_from_config_fail(self):
+        result = run_with_hosts(
+            [make_host(total_cpu=1000, used_cpu=600, total_mem=1000, used_mem=600)],
+            {"host_cpu_usage_threshold": 0.5},
+        )
+
+        assert result[0].status == "FAIL"
+        assert "CPU usage is 60.0%" in result[0].status_extended
+        # The memory threshold keeps its default
+        assert "Memory" not in result[0].status_extended
+
+    def test_lower_memory_threshold_from_config_fail(self):
+        result = run_with_hosts(
+            [make_host(total_cpu=1000, used_cpu=600, total_mem=1000, used_mem=600)],
+            {"host_memory_usage_threshold": 0.5},
+        )
+
+        assert result[0].status == "FAIL"
+        assert "Memory usage is 60.0%" in result[0].status_extended
+        assert "CPU" not in result[0].status_extended
+
+    def test_higher_thresholds_from_config_pass(self):
+        result = run_with_hosts(
+            [make_host(total_cpu=1000, used_cpu=950, total_mem=1000, used_mem=950)],
+            {"host_cpu_usage_threshold": 0.99, "host_memory_usage_threshold": 0.99},
+        )
+
+        assert result[0].status == "PASS"
+
+    def test_invalid_thresholds_in_config_use_the_defaults(self):
+        for invalid in ("high", 90, -0.1, True, None):
+            result = run_with_hosts(
+                [make_host(total_cpu=1000, used_cpu=950, total_mem=1000, used_mem=100)],
+                {"host_cpu_usage_threshold": invalid},
+            )
+
+            assert result[0].status == "FAIL", invalid
+
+            result = run_with_hosts(
+                [make_host(total_cpu=1000, used_cpu=850, total_mem=1000, used_mem=100)],
+                {"host_cpu_usage_threshold": invalid},
+            )
+
+            assert result[0].status == "PASS", invalid

@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, BeforeValidator, ValidationError
 
+from prowler.lib.logger import logger
 from prowler.providers.opennebula.opennebula_provider import OpennebulaProvider
 
 
@@ -33,6 +34,40 @@ def describe_error(error: Exception) -> str:
         )
         return f"{type(error).__name__} in field(s): {', '.join(fields)}"
     return type(error).__name__
+
+
+def config_number(
+    audit_config: Any,
+    key: str,
+    default: float,
+    minimum: float = None,
+    maximum: float = None,
+    integer: bool = False,
+) -> float:
+    """Read a numeric setting of the "opennebula" section of the config file.
+
+    The default is returned when the key is missing. It is also returned,
+    with a warning, when the value is not a number or is out of range: a
+    mistake in the configuration file must not change the result of a check
+    silently nor make it fail.
+    """
+    if not isinstance(audit_config, dict) or key not in audit_config:
+        return default
+    value = audit_config[key]
+    valid = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if valid and integer:
+        valid = float(value).is_integer()
+    if valid and minimum is not None:
+        valid = value >= minimum
+    if valid and maximum is not None:
+        valid = value <= maximum
+    if not valid:
+        logger.warning(
+            f"Invalid value for opennebula.{key} in the configuration file; "
+            f"using the default ({default})."
+        )
+        return default
+    return int(value) if integer else value
 
 
 class Installation(BaseModel):

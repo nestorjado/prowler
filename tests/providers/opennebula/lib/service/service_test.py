@@ -5,6 +5,7 @@ from pydantic import BaseModel, ValidationError
 
 from prowler.providers.opennebula.lib.service.service import (
     ApiText,
+    config_number,
     describe_error,
     installation_from_endpoint,
 )
@@ -61,6 +62,35 @@ class TestInstallation:
 
         assert installation.id == "opennebula"
         assert installation.name == "opennebula"
+
+
+class TestConfigNumber:
+    def test_value_of_the_configuration(self):
+        assert config_number({"threshold": 0.5}, "threshold", 0.9, 0, 1) == 0.5
+        assert config_number({"nodes": 5}, "nodes", 3, 1) == 5
+
+    def test_default_when_the_key_is_missing(self):
+        assert config_number({}, "threshold", 0.9, 0, 1) == 0.9
+        assert config_number(None, "threshold", 0.9, 0, 1) == 0.9
+
+    def test_default_when_the_value_is_not_a_number(self):
+        for invalid in ("0.5", None, True, [0.5]):
+            assert config_number({"threshold": invalid}, "threshold", 0.9, 0, 1) == 0.9
+
+    def test_default_when_the_value_is_out_of_range(self):
+        assert config_number({"threshold": 1.5}, "threshold", 0.9, 0, 1) == 0.9
+        assert config_number({"threshold": -1}, "threshold", 0.9, 0, 1) == 0.9
+        assert config_number({"nodes": 0}, "nodes", 3, 1) == 3
+
+    def test_whole_number_required(self):
+        assert config_number({"nodes": 2.5}, "nodes", 3, 1, integer=True) == 3
+        assert config_number({"nodes": 2}, "nodes", 3, 1, integer=True) == 2
+
+    def test_invalid_value_is_logged_without_failing(self, caplog):
+        with caplog.at_level(logging.WARNING):
+            config_number({"threshold": "high"}, "threshold", 0.9, 0, 1)
+
+        assert "threshold" in caplog.text
 
 
 class TestDescribeError:

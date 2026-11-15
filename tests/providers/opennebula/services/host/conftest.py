@@ -43,9 +43,10 @@ def make_host(
     )
 
 
-def make_host_client(hosts):
+def make_host_client(hosts, audit_config=None):
     host_client = mock.MagicMock()
     host_client.hosts = hosts
+    host_client.audit_config = audit_config or {}
     return host_client
 
 
