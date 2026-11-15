@@ -81,6 +81,38 @@ class TestAccWeakCredentials:
 
         assert acc_client.is_password_in_common_list.call_count == 0
 
+    # serveradmin and the other accounts of the server_* drivers belong to the
+    # OpenNebula services: the finding must say why they are not evaluated.
+    def test_service_account_manual_with_its_own_message(self):
+        result = run_with_users(
+            [make_user(name="serveradmin", user_id="1", auth_driver="server_cipher")],
+            ["serveradmin"],
+        )
+
+        assert len(result) == 1
+        assert result[0].status == "MANUAL"
+        assert "serveradmin" in result[0].status_extended
+        assert "server_cipher" in result[0].status_extended
+        assert "service account" in result[0].status_extended
+        assert "not stored in OpenNebula" not in result[0].status_extended
+
+    def test_server_x509_account_is_a_service_account(self):
+        result = run_with_users(
+            [make_user(name="flow", user_id="9", auth_driver="server_x509")]
+        )
+
+        assert result[0].status == "MANUAL"
+        assert "service account" in result[0].status_extended
+
+    def test_service_account_is_not_compared_with_the_dictionary(self):
+        acc_client = make_acc_client(
+            [make_user(name="serveradmin", auth_driver="server_cipher")]
+        )
+
+        run_check(MODULE, CLASS, acc_client)
+
+        assert acc_client.is_password_in_common_list.call_count == 0
+
     def test_mixed_drivers(self):
         result = run_with_users(
             [
