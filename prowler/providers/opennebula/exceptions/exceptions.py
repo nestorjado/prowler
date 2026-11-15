@@ -24,7 +24,11 @@ class OpennebulaBaseException(ProwlerException):
         message=None,
     ):
         provider = "Opennebula"
-        error_info = self.Opennebula_ERROR_CODES.get((code, self.__class__.__name__))
+        # A copy: the table belongs to the class, and writing the message of
+        # one error in it would give that message to every later error.
+        error_info = dict(
+            self.Opennebula_ERROR_CODES.get((code, self.__class__.__name__))
+        )
         if message:
             error_info["message"] = message
         super().__init__(
