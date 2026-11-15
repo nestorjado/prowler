@@ -68,13 +68,15 @@ def make_api_template(template, template_id="7", name=TEMPLATE_NAME):
     )
 
 
-def make_template_service(api_templates):
+def make_template_service(api_templates, pool_error=None):
     """Build a real TemplateService on top of a mocked OpenNebula API client."""
     template_service = import_service_module(TEMPLATE_SERVICE_MODULE)
     provider = set_mocked_opennebula_provider()
     provider.session.client.templatepool.info.return_value = SimpleNamespace(
         VMTEMPLATE=api_templates
     )
+    if pool_error is not None:
+        provider.session.client.templatepool.info.side_effect = pool_error
     return template_service.TemplateService(provider)
 
 

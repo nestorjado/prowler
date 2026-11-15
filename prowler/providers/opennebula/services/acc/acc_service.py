@@ -40,7 +40,14 @@ class ACCService(OpennebulaService):
         """
         try:
             userpool = self.client.userpool.info()
-            for user in userpool.USER:
+            api_users = getattr(userpool, "USER", None) or []
+        except Exception as error:
+            self.record_unread("the users", error)
+            return
+
+        for user in api_users:
+            # One user that cannot be read must not hide the others
+            try:
                 self.users.append(User(
                     id=user.ID,
                     gid=user.GROUPS.ID,
@@ -51,8 +58,8 @@ class ACCService(OpennebulaService):
                     enabled=user.ENABLED,
                     tokens=[]
                 ))
-        except Exception as error:
-            logger.error(f"Error al obtener usuarios: {describe_error(error)}")
+            except Exception as error:
+                self.record_unread(f"user {getattr(user, 'ID', '?')}", error)
 
     @staticmethod
     def __expiration_as_int__(expiration_time):

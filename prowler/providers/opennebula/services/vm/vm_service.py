@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
-from prowler.lib.logger import logger
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 
 class VMService(OpennebulaService):
     def __init__(self, provider):
@@ -10,10 +9,17 @@ class VMService(OpennebulaService):
 
     def __get_vms__(self):
         try:
-            # Primero, obtenemos la lista de IDs de todas las VMs
+            # First, the list of the IDs of all the VMs
             vmpool = self.client.vmpool.info(-2, -1, -1, -1)  # All VMs
-            vm_ids = [vm.ID for vm in vmpool.VM]
-            for vm_id in vm_ids:
+            vm_ids = [vm.ID for vm in (getattr(vmpool, "VM", None) or [])]
+        except Exception as error:
+            self.record_unread("the VMs", error)
+            return
+
+        for vm_id in vm_ids:
+            # One VM that cannot be read (for example, because it was deleted
+            # after the list was read) must not hide the others
+            try:
                 vm = self.client.vm.info(vm_id)
                 template_raw = getattr(vm.TEMPLATE, "_attributes", vm.TEMPLATE)
                 context = {}
@@ -33,9 +39,8 @@ class VMService(OpennebulaService):
                     context=context,
                     template_raw=template_raw
                 ))
-
-        except Exception as error:
-            logger.error(f"Error al obtener máquinas virtuales: {describe_error(error)}")
+            except Exception as error:
+                self.record_unread(f"VM {vm_id}", error)
 
 class VM(BaseModel):
     # The API binding returns the ID and the state as numbers

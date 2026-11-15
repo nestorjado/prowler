@@ -1,6 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
-from prowler.lib.logger import logger
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService
 
 class HostService(OpennebulaService):
     def __init__(self, provider):
@@ -11,7 +10,14 @@ class HostService(OpennebulaService):
     def __get_hosts__(self):
         try:
             hostpool = self.client.hostpool.info()
-            for host in hostpool.HOST:
+            api_hosts = getattr(hostpool, "HOST", None) or []
+        except Exception as error:
+            self.record_unread("the hosts", error)
+            return
+
+        for host in api_hosts:
+            # One host that cannot be read must not hide the others
+            try:
                 online = str(host.STATE) == "2"
                 healthy = online
                 version = None
@@ -37,8 +43,8 @@ class HostService(OpennebulaService):
                     online=online,
                     healthy=healthy
                 ))
-        except Exception as error:
-            logger.error(f"Error al obtener información de hosts: {describe_error(error)}")
+            except Exception as error:
+                self.record_unread(f"host {getattr(host, 'ID', '?')}", error)
 
     @staticmethod
     def __int_or_none__(host_share, attribute):

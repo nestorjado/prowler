@@ -65,9 +65,11 @@ def host_xml(host_id=0, name=HOST_NAME, state=HOST_STATE_MONITORED, version="7.2
     )
 
 
-def make_host_service(api_hosts):
+def make_host_service(api_hosts, pool_error=None):
     """Build a real HostService on top of a mocked OpenNebula API client."""
     host_service = import_service_module(HOST_SERVICE_MODULE)
     provider = set_mocked_opennebula_provider()
     provider.session.client.hostpool.info.return_value = SimpleNamespace(HOST=api_hosts)
+    if pool_error is not None:
+        provider.session.client.hostpool.info.side_effect = pool_error
     return host_service.HostService(provider)

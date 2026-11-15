@@ -56,12 +56,15 @@ def make_api_vm(template, vm_id="42", name=VM_NAME, state="3"):
     )
 
 
-def make_vm_service(api_vms):
+def make_vm_service(api_vms, vms_by_id=None, pool_error=None):
     """Build a real VMService on top of a mocked OpenNebula API client."""
     vm_service = import_service_module(VM_SERVICE_MODULE)
     provider = set_mocked_opennebula_provider()
     provider.session.client.vmpool.info.return_value = SimpleNamespace(VM=api_vms)
-    vms_by_id = {vm.ID: vm for vm in api_vms}
+    if pool_error is not None:
+        provider.session.client.vmpool.info.side_effect = pool_error
+    if vms_by_id is None:
+        vms_by_id = {vm.ID: vm for vm in api_vms}
     provider.session.client.vm.info.side_effect = lambda vm_id: vms_by_id[vm_id]
     return vm_service.VMService(provider)
 

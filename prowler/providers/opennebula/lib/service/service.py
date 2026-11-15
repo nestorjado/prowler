@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, BeforeValidator, ValidationError
 
 from prowler.lib.logger import logger
+from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.opennebula_provider import OpennebulaProvider
 
 
@@ -114,12 +115,54 @@ def installation_from_endpoint(endpoint: Any) -> Installation:
     return Installation(id=f"{scheme}{host}{port}{parts.path}", name=host)
 
 
+# Unread items named in the finding that reports them; the rest are counted
+MAX_UNREAD_ITEMS_IN_FINDING = 5
+
+
+def unread_findings(metadata: str, client: Any) -> list:
+    """Findings that report what the service of a check could not read.
+
+    A service that fails to read its resources leaves its checks without
+    anything to evaluate, and a scan without findings looks clean. Every
+    check starts its list of findings with this one: a MANUAL finding on the
+    installation that says what could not be read. The list is empty when
+    the service read everything.
+    """
+    unread = getattr(client, "unread", None)
+    if not isinstance(unread, list) or not unread:
+        return []
+    report = Check_Report_OpenNebula(metadata=metadata, resource=client.installation)
+    report.status = "MANUAL"
+    named = "; ".join(unread[:MAX_UNREAD_ITEMS_IN_FINDING])
+    if len(unread) > MAX_UNREAD_ITEMS_IN_FINDING:
+        named += f"; and {len(unread) - MAX_UNREAD_ITEMS_IN_FINDING} more"
+    report.status_extended = (
+        f"{len(unread)} item(s) could not be read from OpenNebula, so the result "
+        f"of this check is incomplete: {named}. Review the permissions of the "
+        "user of the scan and the log."
+    )
+    return [report]
+
+
 class OpennebulaService:
     def __init__(self, provider: OpennebulaProvider):
         self.provider = provider
+        # What the service could not read: each entry names an item and the
+        # type of the error, never a value of the item.
+        self.unread: list[str] = []
         self.installation = installation_from_endpoint(provider.session.endpoint)
         self.client = provider.session.client
         self.identity = provider.identity
         self.audit_config = provider.audit_config
         self.output_options = provider.output_options
         self.mutelist = provider.mutelist
+
+    def record_unread(self, item: str, error: Exception):
+        """Record, and log, that an item could not be read.
+
+        Only the type of the error is kept (and the names of the fields for
+        a validation error): the text of an error may quote secret values.
+        """
+        description = describe_error(error)
+        self.unread.append(f"{item} ({description})")
+        logger.error(f"Error reading {item}: {description}")

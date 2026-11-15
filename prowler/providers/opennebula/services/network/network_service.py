@@ -1,6 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error, is_public_address
-from prowler.lib.logger import logger
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, is_public_address
 import ipaddress
 
 class NetworkService(OpennebulaService):
@@ -11,8 +10,15 @@ class NetworkService(OpennebulaService):
 
     def __get_vnets__(self):
         try:
-            vnpool = self.client.vnpool.info(-2, -1, -1)  
-            for vn in vnpool.VNET:
+            vnpool = self.client.vnpool.info(-2, -1, -1)
+            api_vnets = getattr(vnpool, "VNET", None) or []
+        except Exception as error:
+            self.record_unread("the virtual networks", error)
+            return
+
+        for vn in api_vnets:
+            # One virtual network that cannot be read must not hide the others
+            try:
                 ar_pool = getattr(vn, "AR_POOL", None)
                 # An address range with IPv6 only has no IP: it is skipped
                 # (IPv6 ranges are not evaluated).
@@ -32,8 +38,8 @@ class NetworkService(OpennebulaService):
                     gid=vn.GID,
                     public_ips=self.__has_public_ips__(address_ranges)
                 ))
-        except Exception as error:
-            logger.error(f"Error retrieving VNets: {describe_error(error)}")
+            except Exception as error:
+                self.record_unread(f"virtual network {getattr(vn, 'ID', '?')}", error)
 
     def __has_public_ips__(self, address_ranges):
         """Tell if any address of the ranges is public (globally routable)."""

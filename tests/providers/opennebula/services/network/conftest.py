@@ -55,9 +55,11 @@ def vnet_xml(address_ranges="", vnet_id=5, name=VNET_NAME):
     )
 
 
-def make_network_service(api_vnets):
+def make_network_service(api_vnets, pool_error=None):
     """Build a real NetworkService on top of a mocked OpenNebula API client."""
     network_service = import_service_module(NETWORK_SERVICE_MODULE)
     provider = set_mocked_opennebula_provider()
     provider.session.client.vnpool.info.return_value = SimpleNamespace(VNET=api_vnets)
+    if pool_error is not None:
+        provider.session.client.vnpool.info.side_effect = pool_error
     return network_service.NetworkService(provider)

@@ -71,7 +71,7 @@ class OneKEService(OpennebulaService):
             )
             documents = getattr(document_pool, "DOCUMENT", None) or []
         except Exception as error:
-            logger.error(f"Error retrieving OneFlow services: {describe_error(error)}")
+            self.record_unread("the OneFlow services", error)
             return
 
         for document in documents:
@@ -81,9 +81,8 @@ class OneKEService(OpennebulaService):
                 if service is not None and is_oneke_service(service):
                     self.services.append(service)
             except Exception as error:
-                logger.error(
-                    f"Error reading OneFlow service {getattr(document, 'ID', '?')}: "
-                    f"{describe_error(error)}"
+                self.record_unread(
+                    f"OneFlow service {getattr(document, 'ID', '?')}", error
                 )
 
     @staticmethod

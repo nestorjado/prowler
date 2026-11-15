@@ -108,7 +108,9 @@ def make_api_user_info(login_tokens=None):
     return SimpleNamespace(LOGIN_TOKEN=login_tokens)
 
 
-def make_acc_service(pool_users, users_info, common_password_hashes=None):
+def make_acc_service(
+    pool_users, users_info, common_password_hashes=None, pool_error=None
+):
     """Build a real ACCService on top of a mocked OpenNebula API client.
 
     Args:
@@ -120,6 +122,8 @@ def make_acc_service(pool_users, users_info, common_password_hashes=None):
     provider.session.client.userpool.info.return_value = SimpleNamespace(
         USER=pool_users
     )
+    if pool_error is not None:
+        provider.session.client.userpool.info.side_effect = pool_error
     provider.session.client.user.info.side_effect = lambda user_id: users_info[user_id]
     with _mocked_provider(provider):
         acc_service = importlib.import_module(ACC_SERVICE_MODULE)
