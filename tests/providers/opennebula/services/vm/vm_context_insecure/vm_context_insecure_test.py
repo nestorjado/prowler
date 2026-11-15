@@ -98,3 +98,46 @@ class TestVmContextInsecure:
         assert VM_NAME in serialized_report
         assert leaked_fragments(serialized_report, [CONTEXT_SECRET]) == []
         assert sorted(result[0].resource) == ["gname", "id", "name", "state", "uname"]
+
+
+class TestVMContextInsecureSharedKeys:
+    # The check had its own list of four keys, without PASSWORD
+    def test_password_fail(self):
+        result = run_with_vms([make_vm(context={"PASSWORD": CONTEXT_SECRET})])
+
+        assert result[0].status == "FAIL"
+        assert "PASSWORD" in result[0].status_extended
+        assert CONTEXT_SECRET not in result[0].status_extended
+
+    def test_token_fail(self):
+        result = run_with_vms([make_vm(context={"ONEKE_JOIN_TOKEN": CONTEXT_SECRET})])
+
+        assert result[0].status == "FAIL"
+        assert "ONEKE_JOIN_TOKEN" in result[0].status_extended
+
+    def test_private_key_and_kubeconfig_fail(self):
+        result = run_with_vms(
+            [
+                make_vm(
+                    context={
+                        "TLS_PRIVATE_KEY": CONTEXT_SECRET,
+                        "ONEKE_KUBECONFIG": CONTEXT_SECRET,
+                    }
+                )
+            ]
+        )
+
+        assert result[0].status == "FAIL"
+        assert "TLS_PRIVATE_KEY" in result[0].status_extended
+        assert "ONEKE_KUBECONFIG" in result[0].status_extended
+
+    def test_onegate_token_switch_pass(self):
+        result = run_with_vms([make_vm(context={"TOKEN": "YES", "NETWORK": "YES"})])
+
+        assert result[0].status == "PASS"
+
+    def test_value_that_is_not_text_does_not_break_the_check(self):
+        result = run_with_vms([make_vm(context={"API_KEY": {"NESTED": "x"}})])
+
+        assert len(result) == 1
+        assert result[0].status == "FAIL"

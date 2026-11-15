@@ -1,5 +1,6 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.context.context import embedded_secret_keys
 from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.template.template_client import template_client
@@ -10,20 +11,13 @@ class template_has_embedded_credentials(Check):
         findings = unread_findings(self.metadata(), template_client)
         logger.info("Checking for OpenNebula templates with embedded credentials or secrets in CONTEXT...")
 
-        sensitive_keys = ["PASSWORD", "PASSWORD_BASE64", "SSH_PRIVATE_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID"]
-
         for template in template_client.templates:
             report = Check_Report_OpenNebula(
                 metadata=self.metadata(),
                 resource=template,
             )
-            embedded_secrets = []
-
-            for key in sensitive_keys:
-                if key in template.context:
-                    value = template.context[key]
-                    if value and not value.startswith("$"):
-                        embedded_secrets.append(key)
+            # Names of the keys only: the values never reach the message
+            embedded_secrets = embedded_secret_keys(template.context)
 
             if embedded_secrets:
                 report.status = "FAIL"

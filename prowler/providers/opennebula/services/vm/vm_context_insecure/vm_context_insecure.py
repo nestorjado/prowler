@@ -1,5 +1,6 @@
 from prowler.lib.logger import logger
 from prowler.lib.check.models import Check
+from prowler.providers.opennebula.lib.context.context import embedded_secret_keys
 from prowler.providers.opennebula.lib.service.service import unread_findings
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
 from prowler.providers.opennebula.services.vm.vm_client import vm_client
@@ -10,20 +11,13 @@ class vm_context_insecure(Check):
         findings = unread_findings(self.metadata(), vm_client)
         logger.info("Checking for OpenNebula VMs with insecure secrets in CONTEXT...")
 
-        sensitive_keys = ["SSH_PRIVATE_KEY", "DB_PASSWORD", "API_KEY", "SECRET_KEY"]
-
         for vm in vm_client.vms:
             report = Check_Report_OpenNebula(
                 metadata=self.metadata(),
                 resource=vm,
             )
-            insecure_secrets = []
-
-            for key in sensitive_keys:
-                if key in vm.context:
-                    value = vm.context[key]
-                    if value and not value.startswith("$"):
-                        insecure_secrets.append(key)
+            # Names of the keys only: the values never reach the message
+            insecure_secrets = embedded_secret_keys(vm.context)
 
             if insecure_secrets:
                 report.status = "FAIL"

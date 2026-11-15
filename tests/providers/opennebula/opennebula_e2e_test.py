@@ -68,9 +68,10 @@ EXPECTED_FINDINGS = {
         "legacy centos 6 web": "FAIL",
     },
     "vm_context_insecure": {
-        "vnf_0_(service_5)": "PASS",
-        "master_0_(service_5)": "PASS",
-        "worker_0_(service_5)": "PASS",
+        # The nodes of the cluster carry a token in their CONTEXT
+        "vnf_0_(service_5)": "FAIL",
+        "master_0_(service_5)": "FAIL",
+        "worker_0_(service_5)": "FAIL",
         "db-server": "FAIL",
         "web-server": "PASS",
     },

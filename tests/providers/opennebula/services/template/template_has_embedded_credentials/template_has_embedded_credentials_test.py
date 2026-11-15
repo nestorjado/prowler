@@ -102,3 +102,36 @@ class TestTemplateHasEmbeddedCredentials:
         assert TEMPLATE_NAME in serialized_report
         assert leaked_fragments(serialized_report, SECRETS) == []
         assert sorted(result[0].resource) == ["gname", "id", "name", "os", "uname"]
+
+
+class TestTemplateHasEmbeddedCredentialsSharedKeys:
+    # The check had its own list of five keys, different from the one of the VMs
+    def test_keys_of_the_vm_check_fail(self):
+        result = run_with_templates(
+            [make_template(context={"DB_PASSWORD": CONTEXT_PASSWORD})]
+        )
+
+        assert result[0].status == "FAIL"
+        assert "DB_PASSWORD" in result[0].status_extended
+        assert CONTEXT_PASSWORD not in result[0].status_extended
+
+    def test_token_fail(self):
+        result = run_with_templates(
+            [make_template(context={"ONEAPP_K8S_TOKEN": CONTEXT_PASSWORD})]
+        )
+
+        assert result[0].status == "FAIL"
+        assert "ONEAPP_K8S_TOKEN" in result[0].status_extended
+
+    def test_onegate_token_switch_pass(self):
+        result = run_with_templates([make_template(context={"TOKEN": "YES"})])
+
+        assert result[0].status == "PASS"
+
+    def test_value_that_is_not_text_does_not_break_the_check(self):
+        result = run_with_templates(
+            [make_template(context={"PASSWORD": {"NESTED": "x"}})]
+        )
+
+        assert len(result) == 1
+        assert result[0].status == "FAIL"
