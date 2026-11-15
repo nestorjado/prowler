@@ -1,0 +1,33 @@
+{
+  "Provider": "opennebula",
+  "CheckID": "oneke_service_permissions",
+  "CheckTitle": "Checks for OneKE services with permissions for other users",
+  "CheckType": [],
+  "ServiceName": "oneke",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "high",
+  "ResourceType": "OneKEService",
+  "Description": "This check reads the permissions of the OneFlow service of each OneKE cluster. It reports the services that give any right (use, manage or admin) to the users that are neither the owner nor in the group, and the ones that let the members of the group manage or administer them.",
+  "Risk": "The use right lets a user read the service, which includes the values given when the cluster was created. The manage right lets a user scale the roles, run actions on the VMs of the cluster or delete it, and the admin right lets a user change its owner and its permissions. With these rights open, a user without any role in the cluster can read its configuration, degrade it or destroy it.",
+  "RelatedUrl": "",
+  "Remediation": {
+    "Code": {
+      "CLI": "oneflow chmod <service_id> 600",
+      "NativeIaC": "",
+      "Other": "",
+      "Terraform": ""
+    },
+    "Recommendation": {
+      "Text": "Leave the manage and admin rights to the owner of the service only, and remove every right of the other users. Give the use right to the group only if its members need to see the cluster.",
+      "Url": ""
+    }
+  },
+  "AdditionalURLs": [
+    "https://docs.opennebula.io/7.2/product/virtual_machines_operation/multi-vm_workflows/appflow_use_cli/"
+  ],
+  "Categories": [],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Only the permissions of the service are evaluated. The permissions of each VM of the cluster, the ACL rules of OpenNebula and the access control of Kubernetes (RBAC) are out of the scope of the check."
+}
