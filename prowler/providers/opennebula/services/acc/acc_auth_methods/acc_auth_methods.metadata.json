@@ -26,5 +26,5 @@
   "Categories": [],
   "DependsOn": [],
   "RelatedTo": [],
-  "Notes": "The authentication method 'core' with a simple user/password is not robust enough."
+  "Notes": "The authentication method 'core' with a simple user/password is not robust enough. The drivers ssh, x509, ldap and saml are accepted; any other driver is reported as MANUAL, and so is a mix of core with other drivers. The accounts of the OpenNebula services (server_cipher and server_x509 drivers) are not evaluated. The finding is reported on the installation, not on a user."
 }
