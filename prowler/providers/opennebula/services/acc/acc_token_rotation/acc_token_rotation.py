@@ -22,7 +22,14 @@ class acc_token_rotation(Check):
                 token for token in tokens if token.get("expiration") is None
             ]
             # The messages never include any part of a token value.
-            if non_expiring_tokens:
+            if not getattr(user, "tokens_read", True):
+                # H022: unknown is not the same as none
+                report.status = "MANUAL"
+                report.status_extended = (
+                    f"The API tokens of user {user.name} could not be read: "
+                    "the check could not be evaluated for this user."
+                )
+            elif non_expiring_tokens:
                 report.status = "FAIL"
                 report.status_extended = (
                     f"User {user.name} has {len(non_expiring_tokens)} non-expiring "

@@ -193,3 +193,42 @@ class TestAccTokenRotation:
 
         assert len(result) == 1
         assert result[0].status == "FAIL"
+
+
+class TestAccTokenRotationUnreadTokens:
+    # H022: when the tokens of a user cannot be read, the user was reported
+    # as having no tokens (PASS).
+    def test_user_whose_tokens_could_not_be_read_manual(self):
+        # user.info fails for the user: there is no answer for its ID
+        acc_service = make_acc_service(pool_users=[make_api_user()], users_info={})
+
+        result = run_check(MODULE, CLASS, acc_service)
+
+        assert len(result) == 1
+        assert result[0].status == "MANUAL"
+        assert USER_NAME in result[0].status_extended
+        assert "could not be read" in result[0].status_extended
+        assert "no API tokens" not in result[0].status_extended
+
+    def test_only_the_user_that_failed_is_manual(self):
+        acc_service = make_acc_service(
+            pool_users=[
+                make_api_user(user_id="2", name="alice"),
+                make_api_user(user_id="3", name="bob"),
+            ],
+            users_info={3: make_api_user_info()},
+        )
+
+        result = run_check(MODULE, CLASS, acc_service)
+
+        assert {finding.resource_name: finding.status for finding in result} == {
+            "alice": "MANUAL",
+            "bob": "PASS",
+        }
+
+    def test_tokens_read_is_not_part_of_the_report_resource(self):
+        acc_service = make_acc_service(pool_users=[make_api_user()], users_info={})
+
+        result = run_check(MODULE, CLASS, acc_service)
+
+        assert "tokens_read" not in result[0].resource

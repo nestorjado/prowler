@@ -88,6 +88,8 @@ class ACCService(OpennebulaService):
                         })
                 user.tokens = tokens
             except Exception as error:
+                # The tokens are unknown, which is not the same as having none
+                user.tokens_read = False
                 logger.error(f"Error obteniendo tokens del usuario {user.name}: {describe_error(error)}")
 
 class User(BaseModel):
@@ -101,3 +103,6 @@ class User(BaseModel):
     auth_driver: str
     enabled: bool
     tokens: list[dict] = Field(exclude=True, repr=False)
+    # False when the tokens of the user could not be read (H022). State of
+    # the scan, not data of the user: kept out of the report resource.
+    tokens_read: bool = Field(default=True, exclude=True)
