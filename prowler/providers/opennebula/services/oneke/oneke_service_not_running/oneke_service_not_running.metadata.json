@@ -1,0 +1,33 @@
+{
+  "Provider": "opennebula",
+  "CheckID": "oneke_service_not_running",
+  "CheckTitle": "Checks for OneKE services that are not in the RUNNING state",
+  "CheckType": [],
+  "ServiceName": "oneke",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "high",
+  "ResourceType": "OneKEService",
+  "Description": "This check reads the state of each OneKE cluster as OpenNebula sees it: the state of its OneFlow service. A service in WARNING or in any FAILED state, or one that has ended (DONE), is reported.",
+  "Risk": "A OneKE service that is not RUNNING has roles that were not deployed or VMs in a failure state. The Kubernetes cluster may have lost nodes of its control plane, its workers or its load balancer, which affects the availability of the workloads and may leave the cluster in a state that nobody is watching.",
+  "RelatedUrl": "",
+  "Remediation": {
+    "Code": {
+      "CLI": "oneflow show <service_id>",
+      "NativeIaC": "",
+      "Other": "",
+      "Terraform": ""
+    },
+    "Recommendation": {
+      "Text": "Review the log of the service and the state of its VMs. Recover the service with 'oneflow recover <service_id>' once the cause is fixed, or delete it if the cluster is no longer needed.",
+      "Url": ""
+    }
+  },
+  "AdditionalURLs": [
+    "https://docs.opennebula.io/7.2/product/virtual_machines_operation/multi-vm_workflows/appflow_use_cli/"
+  ],
+  "Categories": [],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Only the OpenNebula layer is evaluated: a RUNNING service does not prove that Kubernetes itself is healthy. Transitional states (deploying, scaling, cooldown, undeploying, hold) are reported as MANUAL."
+}
