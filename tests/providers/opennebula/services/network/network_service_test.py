@@ -51,7 +51,37 @@ class TestNetworkService:
 
     def test_public_range(self):
         network_service = make_network_service_from_xml(
-            vnet_xml(ipv4_range_xml("203.0.113.10", 5))
+            vnet_xml(ipv4_range_xml("93.184.216.10", 5))
+        )
+
+        assert network_service.vnets[0].public_ips is True
+
+    # An address is public when it is globally routable: the ranges that are
+    # not private but cannot be reached from the Internet are not reported.
+    def test_ranges_that_are_not_globally_routable(self):
+        first_addresses = [
+            "127.0.0.1",  # loopback
+            "169.254.10.1",  # link-local
+            "100.64.0.1",  # shared address space (carrier-grade NAT)
+            "192.0.2.1",  # documentation
+            "198.18.0.1",  # benchmarking
+        ]
+
+        network_service = make_network_service_from_xml(
+            *[
+                vnet_xml(ipv4_range_xml(address, 20), vnet_id=index, name=address)
+                for index, address in enumerate(first_addresses)
+            ]
+        )
+
+        assert {vnet.name: vnet.public_ips for vnet in network_service.vnets} == {
+            address: False for address in first_addresses
+        }
+
+    def test_public_address_in_the_middle_of_the_range(self):
+        # 10.255.255.250 + 10 addresses reaches 11.0.0.3
+        network_service = make_network_service_from_xml(
+            vnet_xml(ipv4_range_xml("10.255.255.250", 10))
         )
 
         assert network_service.vnets[0].public_ips is True
@@ -68,7 +98,7 @@ class TestNetworkService:
         network_service = make_network_service_from_xml(
             vnet_xml(
                 ipv4_range_xml("10.0.0.1", 5, ar_id=0)
-                + ipv4_range_xml("198.51.100.1", 5, ar_id=1)
+                + ipv4_range_xml("93.184.216.1", 5, ar_id=1)
             )
         )
 
@@ -85,7 +115,7 @@ class TestNetworkService:
     def test_ipv6_only_range_does_not_break_the_service(self):
         network_service = make_network_service_from_xml(
             vnet_xml(ipv6_range_xml(), vnet_id=1, name="ipv6-net"),
-            vnet_xml(ipv4_range_xml("203.0.113.10", 5), vnet_id=2, name="public-net"),
+            vnet_xml(ipv4_range_xml("93.184.216.10", 5), vnet_id=2, name="public-net"),
         )
 
         assert [vnet.name for vnet in network_service.vnets] == [

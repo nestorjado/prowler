@@ -1,4 +1,3 @@
-import ipaddress
 import json
 
 from pydantic import BaseModel
@@ -8,6 +7,7 @@ from prowler.providers.opennebula.lib.service.service import (
     ApiText,
     OpennebulaService,
     describe_error,
+    is_public_address,
 )
 
 # OneFlow keeps its services in OpenNebula as documents. Type of the
@@ -173,14 +173,6 @@ def is_oneke_service(service) -> bool:
     """Tell if a OneFlow service is a OneKE cluster, by the names of its roles."""
     role_names = {role.name.lower() for role in service.roles}
     return ONEKE_REQUIRED_ROLES <= role_names
-
-
-def is_public_address(address) -> bool:
-    """Tell if an address can be reached from the Internet (globally routable)."""
-    try:
-        return ipaddress.ip_address(str(address).strip()).is_global
-    except ValueError:
-        return False
 
 
 def nic_from_template(nic: dict):

@@ -1,3 +1,4 @@
+import ipaddress
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
@@ -18,6 +19,19 @@ def _number_to_text(value: Any) -> Any:
 # states...). Pydantic 2 does not convert numbers to text by itself, and the
 # validation error would leave the service without resources.
 ApiText = Annotated[str, BeforeValidator(_number_to_text)]
+
+
+def is_public_address(address: Any) -> bool:
+    """Tell if an address can be reached from the Internet.
+
+    An address is public when it is globally routable, in IPv4 and in IPv6.
+    Private, loopback, link-local, shared (carrier-grade NAT) and reserved
+    addresses are not public, and neither is a text that is not an address.
+    """
+    try:
+        return ipaddress.ip_address(str(address).strip()).is_global
+    except ValueError:
+        return False
 
 
 def describe_error(error: Exception) -> str:

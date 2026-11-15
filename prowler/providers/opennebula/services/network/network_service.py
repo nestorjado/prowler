@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error
+from prowler.providers.opennebula.lib.service.service import ApiText, OpennebulaService, describe_error, is_public_address
 from prowler.lib.logger import logger
 import ipaddress
 
@@ -36,21 +36,13 @@ class NetworkService(OpennebulaService):
             logger.error(f"Error retrieving VNets: {describe_error(error)}")
 
     def __has_public_ips__(self, address_ranges):
+        """Tell if any address of the ranges is public (globally routable)."""
         for ar in address_ranges:
             start_ip = ipaddress.ip_address(ar["ip_start"])
             for ip_offset in range(int(ar["size"])):
-                ip = start_ip + ip_offset
-                if not self.__is_private_ip__(ip):
+                if is_public_address(start_ip + ip_offset):
                     return True
         return False
-
-    def __is_private_ip__(self, ip):
-        private_ranges = [
-            ipaddress.ip_network("10.0.0.0/8"),
-            ipaddress.ip_network("172.16.0.0/12"),
-            ipaddress.ip_network("192.168.0.0/16")
-        ]
-        return any(ip in private_range for private_range in private_ranges)
 
 class VNet(BaseModel):
     # The API binding returns the ID, the owner and the group as numbers

@@ -8,6 +8,7 @@ from prowler.providers.opennebula.lib.service.service import (
     config_number,
     describe_error,
     installation_from_endpoint,
+    is_public_address,
 )
 from tests.providers.opennebula.opennebula_fixtures import (
     OPENNEBULA_ENDPOINT,
@@ -62,6 +63,31 @@ class TestInstallation:
 
         assert installation.id == "opennebula"
         assert installation.name == "opennebula"
+
+
+class TestIsPublicAddress:
+    def test_globally_routable_addresses(self):
+        for address in ("93.184.216.34", "8.8.8.8", "2a00:1450:4003:80f::200e"):
+            assert is_public_address(address), address
+
+    def test_addresses_that_are_not_globally_routable(self):
+        for address in (
+            "10.1.2.3",
+            "172.16.0.1",
+            "192.168.1.1",
+            "127.0.0.1",
+            "169.254.1.1",
+            "100.64.0.1",
+            "192.0.2.1",
+            "fd00::11",
+            "fe80::1",
+            "::1",
+        ):
+            assert not is_public_address(address), address
+
+    def test_text_that_is_not_an_address(self):
+        for address in ("", "not-an-address", None, "10.0.0.1/24"):
+            assert not is_public_address(address), address
 
 
 class TestConfigNumber:
