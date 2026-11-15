@@ -1,5 +1,7 @@
-import pyone  
+import os
+import pyone
 from configparser import ConfigParser
+from configparser import Error as ConfigParserError
 from prowler.config.config import load_and_validate_config_file
 from prowler.lib.logger import logger
 from prowler.lib.utils.utils import print_boxes
@@ -13,6 +15,13 @@ from prowler.providers.opennebula.models import (
 from prowler.providers.opennebula.exceptions.exceptions import OpennebulaError, OpennebulaCredentialsError
 from prowler.providers.opennebula.lib.mutelist.mutelist import OpennebulaMutelist
 from colorama import Fore
+
+# Same names and defaults as the OpenNebula command line tools
+ONE_AUTH_VARIABLE = "ONE_AUTH"
+ONE_XMLRPC_VARIABLE = "ONE_XMLRPC"
+DEFAULT_ONE_AUTH_FILE = "~/.one/one_auth"
+DEFAULT_ENDPOINT = "http://localhost:2633/RPC2"
+
 
 class OpennebulaProvider(Provider):
     _type: str = "opennebula"
@@ -104,11 +113,9 @@ class OpennebulaProvider(Provider):
             OpennebulaSessionModel: Session credentials for Opennebula.
         """
         try:
-            config = ConfigParser()
-            config.read(credentials_file)
-            endpoint = config.get('opennebula', 'endpoint')
-            username = config.get('opennebula', 'username')
-            auth_token = config.get('opennebula', 'auth_token')
+            endpoint, username, auth_token = OpennebulaProvider.read_credentials(
+                credentials_file
+            )
             # Create Opennebula client
             client = pyone.OneServer(endpoint, f"{username}:{auth_token}")
             return OpennebulaSession(
@@ -119,14 +126,69 @@ class OpennebulaProvider(Provider):
             )
         except Exception as e:
             # Never include str(e): the parser errors quote lines of the file,
-            # which may be the credentials themselves (e.g. a one_auth file).
+            # which may be the credentials themselves.
             raise OpennebulaCredentialsError(
                 message=(
                     f"Error reading credentials file ({type(e).__name__}). "
-                    "Expected an INI file with an [opennebula] section and the "
-                    "keys endpoint, username and auth_token."
+                    "Expected either a one_auth file (a single line with "
+                    "username:password) or an INI file with an [opennebula] "
+                    "section and the keys endpoint, username and auth_token."
                 )
             ) from None
+
+    @staticmethod
+    def read_credentials(credentials_file: str = None) -> tuple:
+        """
+        Reads the endpoint, the user name and the secret of the session.
+
+        Two formats are accepted (H020):
+        - An INI file with an [opennebula] section and the keys endpoint,
+          username and auth_token.
+        - The one_auth file of the OpenNebula tools: a single line with
+          username:password (or username:token). The endpoint is then taken
+          from the ONE_XMLRPC environment variable or, if it is not set, it
+          is the default of the OpenNebula tools.
+
+        Without a path, the file is the one of the OpenNebula tools: the
+        ONE_AUTH environment variable or, if it is not set, ~/.one/one_auth.
+
+        Args:
+            credentials_file (str): Path to the credentials file.
+
+        Returns:
+            tuple: endpoint, user name and secret.
+        """
+        path = os.path.expanduser(
+            credentials_file or os.environ.get(ONE_AUTH_VARIABLE) or DEFAULT_ONE_AUTH_FILE
+        )
+        with open(path, "r", encoding="utf-8") as file:
+            content = file.read()
+
+        config = ConfigParser(interpolation=None)
+        try:
+            config.read_string(content)
+            is_ini = config.has_section("opennebula")
+        except ConfigParserError:
+            is_ini = content.lstrip().startswith("[")
+            if is_ini:
+                # A broken INI file: do not try to read it as one_auth
+                raise ValueError("invalid INI file") from None
+
+        if is_ini:
+            return (
+                config.get("opennebula", "endpoint"),
+                config.get("opennebula", "username"),
+                config.get("opennebula", "auth_token"),
+            )
+
+        lines = [line.strip() for line in content.splitlines() if line.strip()]
+        if not lines or ":" not in lines[0]:
+            raise ValueError("invalid one_auth file")
+        username, auth_token = lines[0].split(":", 1)
+        if not username or not auth_token:
+            raise ValueError("invalid one_auth file")
+        endpoint = os.environ.get(ONE_XMLRPC_VARIABLE) or DEFAULT_ENDPOINT
+        return endpoint, username, auth_token
 
     def print_credentials(self):
         """Print the provider's credentials information."""

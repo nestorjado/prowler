@@ -12,7 +12,15 @@ def init_parser(self):
         "--credentials-file",
         nargs="?",
         metavar="FILE_PATH",
-        help="Path to the credentials file to connect with the OpenNebula API. If not provided, the default path will be used: ~/.one/one_auth",
-        default="~/.one/one_auth",
+        help=(
+            "Path to the credentials file to connect with the OpenNebula API. "
+            "Either a one_auth file (a single line with username:password; the "
+            "endpoint is taken from the ONE_XMLRPC environment variable or is "
+            "http://localhost:2633/RPC2) or an INI file with an [opennebula] "
+            "section and the keys endpoint, username and auth_token. If not "
+            "provided, the file is the one of the ONE_AUTH environment variable "
+            "or ~/.one/one_auth"
+        ),
+        default=None,
     )
 
