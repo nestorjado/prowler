@@ -37,11 +37,27 @@ def ipv4_range_xml(first_ip, size, ar_id=0):
     )
 
 
-def ipv6_range_xml(size=100, ar_id=1):
-    """An address range with IPv6 only: it has no IP element."""
+def ipv6_range_xml(size=100, ar_id=1, global_prefix="2001:db8::", ula_prefix=None):
+    """An address range with IPv6 only: it has no IP element.
+
+    The addresses are built from the prefixes (of 64 bits) and the MAC.
+    """
+    prefixes = ""
+    if global_prefix:
+        prefixes += f"<GLOBAL_PREFIX>{global_prefix}</GLOBAL_PREFIX>"
+    if ula_prefix:
+        prefixes += f"<ULA_PREFIX>{ula_prefix}</ULA_PREFIX>"
     return (
-        f"<AR><AR_ID>{ar_id}</AR_ID><SIZE>{size}</SIZE><TYPE>IP6</TYPE>"
-        "<GLOBAL_PREFIX>2001:db8::</GLOBAL_PREFIX></AR>"
+        f"<AR><AR_ID>{ar_id}</AR_ID><MAC>02:00:0a:00:00:01</MAC><SIZE>{size}</SIZE>"
+        f"<TYPE>IP6</TYPE>{prefixes}</AR>"
+    )
+
+
+def dual_stack_range_xml(first_ip, size, global_prefix, ar_id=0):
+    """An address range with IPv4 and IPv6 (type IP4_6)."""
+    return (
+        f"<AR><AR_ID>{ar_id}</AR_ID><IP>{first_ip}</IP><SIZE>{size}</SIZE>"
+        f"<TYPE>IP4_6</TYPE><GLOBAL_PREFIX>{global_prefix}</GLOBAL_PREFIX></AR>"
     )
 
 

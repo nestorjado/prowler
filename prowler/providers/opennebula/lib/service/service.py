@@ -35,6 +35,48 @@ def is_public_address(address: Any) -> bool:
         return False
 
 
+def network_has_public_address(network: Any) -> bool:
+    """Tell if a network (an address block) holds any public address.
+
+    The block is not walked address by address, so the cost does not depend
+    on its size. A block that lies inside one of the ranges that are not
+    globally routable has no public address; a block with a public first or
+    last address has one; any other block is split in two halves.
+    """
+    block = (
+        network
+        if isinstance(network, (ipaddress.IPv4Network, ipaddress.IPv6Network))
+        else ipaddress.ip_network(str(network).strip(), strict=False)
+    )
+    if not block.is_global:
+        # The whole block is inside a range that is not globally routable
+        return False
+    if block.network_address.is_global or block.broadcast_address.is_global:
+        return True
+    if block.prefixlen == block.max_prefixlen:
+        return False
+    return any(network_has_public_address(half) for half in block.subnets())
+
+
+def range_has_public_address(first_address: Any, size: Any) -> bool:
+    """Tell if a range of ``size`` addresses from ``first_address`` holds any
+    public address, without walking the range address by address.
+
+    Raises ValueError when the address or the size cannot be read.
+    """
+    first = ipaddress.ip_address(str(first_address).strip())
+    size = int(size)
+    if size <= 0:
+        return False
+    # A range cannot go beyond the last address of its family
+    last_number = min(int(first) + size - 1, 2**first.max_prefixlen - 1)
+    last = type(first)(last_number)
+    return any(
+        network_has_public_address(block)
+        for block in ipaddress.summarize_address_range(first, last)
+    )
+
+
 def describe_error(error: Exception) -> str:
     """Describe an error for the log without any value of the resource.
 

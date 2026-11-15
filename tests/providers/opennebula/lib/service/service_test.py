@@ -1,4 +1,6 @@
+import ipaddress
 import logging
+import time
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -9,6 +11,8 @@ from prowler.providers.opennebula.lib.service.service import (
     describe_error,
     installation_from_endpoint,
     is_public_address,
+    network_has_public_address,
+    range_has_public_address,
 )
 from tests.providers.opennebula.opennebula_fixtures import (
     OPENNEBULA_ENDPOINT,
@@ -88,6 +92,112 @@ class TestIsPublicAddress:
     def test_text_that_is_not_an_address(self):
         for address in ("", "not-an-address", None, "10.0.0.1/24"):
             assert not is_public_address(address), address
+
+
+class TestRangeHasPublicAddress:
+    def test_private_ranges(self):
+        assert not range_has_public_address("10.0.0.1", 20)
+        assert not range_has_public_address("172.16.0.1", 20)
+        assert not range_has_public_address("192.168.0.1", 254)
+
+    def test_public_range(self):
+        assert range_has_public_address("93.184.216.10", 5)
+        assert range_has_public_address("93.184.216.10", 1)
+
+    def test_range_that_leaves_the_private_space(self):
+        # 10.255.255.250 + 10 addresses reaches 11.0.0.3
+        assert range_has_public_address("10.255.255.250", 10)
+        assert not range_has_public_address("10.255.255.250", 6)
+        assert range_has_public_address("10.255.255.250", 7)
+
+    def test_ranges_that_are_not_globally_routable(self):
+        for first in ("127.0.0.1", "169.254.10.1", "100.64.0.1", "192.0.2.1"):
+            assert not range_has_public_address(first, 20), first
+
+    def test_shared_address_space_and_its_neighbours(self):
+        assert not range_has_public_address("100.64.0.0", 2**22)
+        assert range_has_public_address("100.63.255.255", 2)
+        assert range_has_public_address("100.127.255.255", 2)
+
+    def test_ipv6_ranges(self):
+        assert range_has_public_address("2a00:1450:4003::1", 100)
+        assert not range_has_public_address("fd00::1", 100)
+        assert not range_has_public_address("2001:db8::1", 100)
+        assert not range_has_public_address("::", 2)
+
+    def test_range_without_addresses_or_that_cannot_be_read(self):
+        assert not range_has_public_address("93.184.216.10", 0)
+        assert not range_has_public_address("93.184.216.10", -5)
+        with pytest.raises(ValueError):
+            range_has_public_address("not-an-address", 5)
+        with pytest.raises(ValueError):
+            range_has_public_address("10.0.0.1", "many")
+
+    def test_range_longer_than_the_address_space(self):
+        assert range_has_public_address("255.255.255.250", 100) is False
+        assert range_has_public_address("0.0.0.0", 2**40)
+
+    # H015: the cost must not depend on the size of the range
+    def test_huge_ranges_take_no_time(self):
+        start = time.perf_counter()
+
+        assert not range_has_public_address("10.0.0.0", 2**24)
+        assert range_has_public_address("0.0.0.0", 2**32)
+        assert not range_has_public_address("fd00::", 2**100)
+        assert range_has_public_address("::", 2**128)
+
+        assert time.perf_counter() - start < 0.5
+
+    # The answer is the same as looking at every address of the range
+    def test_same_answer_as_address_by_address(self):
+        boundaries = [
+            "9.255.255.250",
+            "10.255.255.250",
+            "100.63.255.250",
+            "100.127.255.250",
+            "126.255.255.250",
+            "127.255.255.250",
+            "169.253.255.250",
+            "169.254.255.250",
+            "172.15.255.250",
+            "172.31.255.250",
+            "192.0.1.250",
+            "192.0.2.250",
+            "192.167.255.250",
+            "192.168.255.250",
+            "198.17.255.250",
+            "198.19.255.250",
+            "198.51.99.250",
+            "203.0.112.250",
+            "223.255.255.250",
+            "239.255.255.250",
+            "fbff:ffff:ffff:ffff:ffff:ffff:ffff:fffa",
+            "fdff:ffff:ffff:ffff:ffff:ffff:ffff:fffa",
+            "2001:db7:ffff:ffff:ffff:ffff:ffff:fffa",
+            "2001:db8:ffff:ffff:ffff:ffff:ffff:fffa",
+        ]
+        for first in boundaries:
+            start = ipaddress.ip_address(first)
+            for size in (1, 5, 6, 7, 12):
+                expected = any(
+                    is_public_address(start + offset) for offset in range(size)
+                )
+                assert range_has_public_address(first, size) == expected, (first, size)
+
+
+class TestNetworkHasPublicAddress:
+    def test_networks(self):
+        assert network_has_public_address("2a00:1450:4003::/64")
+        assert network_has_public_address("93.184.216.0/24")
+        assert not network_has_public_address("fd12:3456::/64")
+        assert not network_has_public_address("2001:db8::/32")
+        assert not network_has_public_address("10.0.0.0/8")
+        assert network_has_public_address("10.0.0.0/7")
+        assert network_has_public_address("0.0.0.0/0")
+
+    def test_address_with_host_bits_is_taken_as_its_network(self):
+        assert network_has_public_address("2a00:1450:4003::1/64")
+        assert not network_has_public_address("fd00::1/64")
 
 
 class TestConfigNumber:

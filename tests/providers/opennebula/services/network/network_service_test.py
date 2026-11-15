@@ -1,6 +1,9 @@
+import time
+
 from tests.providers.opennebula.opennebula_fixtures import parse_api_xml
 from tests.providers.opennebula.services.network.conftest import (
     VNET_NAME,
+    dual_stack_range_xml,
     ipv4_range_xml,
     ipv6_range_xml,
     make_network_service,
@@ -123,6 +126,55 @@ class TestNetworkService:
             "public-net",
         ]
         assert [vnet.public_ips for vnet in network_service.vnets] == [False, True]
+
+    # IPv6 ranges were not evaluated: a network with a global IPv6 prefix
+    # was reported as not using public addresses.
+    def test_ipv6_global_prefix_is_public(self):
+        network_service = make_network_service_from_xml(
+            vnet_xml(ipv6_range_xml(global_prefix="2a00:1450:4003:80f::"))
+        )
+
+        assert network_service.vnets[0].public_ips is True
+
+    def test_ipv6_prefixes_that_are_not_public(self):
+        network_service = make_network_service_from_xml(
+            vnet_xml(
+                ipv6_range_xml(global_prefix=None, ula_prefix="fd12:3456:789a::"),
+                vnet_id=1,
+                name="ula",
+            ),
+            vnet_xml(
+                ipv6_range_xml(global_prefix="2001:db8:1::"),
+                vnet_id=2,
+                name="documentation",
+            ),
+        )
+
+        assert [vnet.public_ips for vnet in network_service.vnets] == [False, False]
+
+    def test_dual_stack_range_with_private_ipv4_and_global_ipv6(self):
+        network_service = make_network_service_from_xml(
+            vnet_xml(dual_stack_range_xml("10.0.0.1", 50, "2a00:1450:4003:80f::"))
+        )
+
+        assert network_service.vnets[0].public_ips is True
+
+    def test_dual_stack_range_without_public_addresses(self):
+        network_service = make_network_service_from_xml(
+            vnet_xml(dual_stack_range_xml("10.0.0.1", 50, "2001:db8:1::"))
+        )
+
+        assert network_service.vnets[0].public_ips is False
+
+    # H015: the service walked the range address by address
+    def test_huge_private_range_takes_no_time(self):
+        start = time.perf_counter()
+        network_service = make_network_service_from_xml(
+            vnet_xml(ipv4_range_xml("10.0.0.0", 2**24))
+        )
+
+        assert network_service.vnets[0].public_ips is False
+        assert time.perf_counter() - start < 1
 
     def test_vnet_ids_as_number_or_text(self):
         assert make_vnet(vnet_id=5).id == "5"

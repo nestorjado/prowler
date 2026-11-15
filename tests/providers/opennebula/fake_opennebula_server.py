@@ -185,6 +185,13 @@ VNETS = [
         "<AR><AR_ID>0</AR_ID><SIZE>100</SIZE><TYPE>IP6</TYPE>"
         "<GLOBAL_PREFIX>2001:db8::</GLOBAL_PREFIX></AR>",
     ),
+    # IPv6 only, with a prefix that is globally routable
+    _vnet_xml(
+        3,
+        "ipv6-public",
+        "<AR><AR_ID>0</AR_ID><SIZE>100</SIZE><TYPE>IP6</TYPE>"
+        "<GLOBAL_PREFIX>2a00:1450:4003:80f::</GLOBAL_PREFIX></AR>",
+    ),
 ]
 
 

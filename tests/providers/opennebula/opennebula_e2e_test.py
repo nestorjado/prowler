@@ -51,7 +51,12 @@ EXPECTED_FINDINGS = {
     },
     "host_is_offline": {"node1": "PASS", "node2": "FAIL", "node3": "PASS"},
     "host_is_overloaded": {"node1": "PASS", "node2": "PASS", "node3": "FAIL"},
-    "network_public_ip": {"private": "PASS", "public": "FAIL", "ipv6-only": "PASS"},
+    "network_public_ip": {
+        "private": "PASS",
+        "public": "FAIL",
+        "ipv6-only": "PASS",
+        "ipv6-public": "FAIL",
+    },
     "template_has_embedded_credentials": {
         "alpine-3.20": "PASS",
         "database": "FAIL",
