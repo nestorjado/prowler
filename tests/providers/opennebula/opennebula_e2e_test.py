@@ -7,8 +7,11 @@ services, the checks and the output files are the real ones. The data of
 the fake server is invented, so this does not replace a validation against
 a real OpenNebula.
 
-These tests take some seconds: they start Prowler and load the list of
-common passwords.
+These tests take around a minute: they start Prowler several times and load
+the list of common passwords. They carry the "e2e" marker and are left out of
+a normal run; launch them with:
+
+    pytest tests/providers/opennebula -m e2e
 """
 
 import glob
@@ -21,6 +24,9 @@ from pathlib import Path
 import pytest
 
 from tests.providers.opennebula import fake_opennebula_server as fake
+
+# Slow tests: they only run when asked for with "-m e2e" (see conftest.py)
+pytestmark = pytest.mark.e2e
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
