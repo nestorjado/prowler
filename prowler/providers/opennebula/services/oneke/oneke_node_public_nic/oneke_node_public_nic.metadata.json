@@ -1,0 +1,33 @@
+{
+  "Provider": "opennebula",
+  "CheckID": "oneke_node_public_nic",
+  "CheckTitle": "Checks for OneKE master, worker or storage nodes with a public address",
+  "CheckType": [],
+  "ServiceName": "oneke",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "high",
+  "ResourceType": "VM",
+  "Description": "This check reads the network interfaces (NIC and NIC_ALIAS) of the VMs of each OneKE service and reports the nodes of the master, worker and storage roles that have a globally routable address. The vnf nodes are not evaluated: OneKE connects them to the public network on purpose, as the only entry point of the cluster.",
+  "Risk": "A master, worker or storage node with a public address can be reached without going through the vnf load balancer. Its SSH service, the kubelet, the Kubernetes API or the node ports of the workloads may be exposed to the Internet, outside the single entry point that OneKE is designed around.",
+  "RelatedUrl": "",
+  "Remediation": {
+    "Code": {
+      "CLI": "onevm nic-detach <vm_id> <nic_id>",
+      "NativeIaC": "",
+      "Other": "",
+      "Terraform": ""
+    },
+    "Recommendation": {
+      "Text": "Connect the master, worker and storage roles only to the private network of the service, and publish the cluster through the vnf role. Detach the interface with the public address from the node, or fix the networks of the service template and deploy the role again.",
+      "Url": ""
+    }
+  },
+  "AdditionalURLs": [
+    "https://github.com/OpenNebula/one-apps/wiki/oneke_deploy"
+  ],
+  "Categories": [],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Only the addresses that OpenNebula gives to the VM are evaluated. An address is public when it is globally routable: private, loopback, link-local and shared address space ranges are not reported. Port forwarding or NAT rules of the vnf nodes, security groups and Kubernetes services are out of the scope of the check."
+}
