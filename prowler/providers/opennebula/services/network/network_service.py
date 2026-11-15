@@ -13,6 +13,11 @@ IPV6_PREFIX_LENGTH = 64
 # Attributes of an address range with the first address of a range that has
 # as many addresses as its SIZE
 FIRST_ADDRESS_ATTRIBUTES = ("IP", "IP6")
+# Static IPv6 ranges keep their address in IP6, but the binding of the pool
+# of pyone 7.2.0 has no IP6 element: the address may not reach the service.
+# Such a range is not evaluated and the network is reported as MANUAL until
+# this is confirmed against a real OpenNebula.
+IPV6_STATIC_RANGE_TYPE = "IP6_STATIC"
 
 
 class NetworkService(OpennebulaService):
@@ -44,10 +49,23 @@ class NetworkService(OpennebulaService):
                     public_ips=any(
                         self.__has_public_ips__(address_range)
                         for address_range in address_ranges
-                    )
+                    ),
+                    unevaluated_ranges=[
+                        str(getattr(address_range, "AR_ID", "?"))
+                        for address_range in address_ranges
+                        if self.__cannot_be_evaluated__(address_range)
+                    ]
                 ))
             except Exception as error:
                 self.record_unread(f"virtual network {getattr(vn, 'ID', '?')}", error)
+
+    @staticmethod
+    def __cannot_be_evaluated__(address_range) -> bool:
+        """Tell if a static IPv6 range arrived without its address."""
+        range_type = str(getattr(address_range, "TYPE", "") or "").upper()
+        return range_type == IPV6_STATIC_RANGE_TYPE and not getattr(
+            address_range, "IP6", None
+        )
 
     @staticmethod
     def __has_public_ips__(address_range) -> bool:
@@ -82,3 +100,5 @@ class VNet(BaseModel):
     uid: ApiText
     gid: ApiText
     public_ips: bool
+    # IDs of the address ranges that could not be evaluated
+    unevaluated_ranges: list[str] = []

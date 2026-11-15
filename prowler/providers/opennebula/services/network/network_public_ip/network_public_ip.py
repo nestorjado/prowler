@@ -19,6 +19,14 @@ class network_public_ip(Check):
                 report.status_extended = (
                     f"VNet '{vnet.name}' (ID: {vnet.id}) uses public IP addresses."
                 )
+            elif vnet.unevaluated_ranges:
+                report.status = "MANUAL"
+                report.status_extended = (
+                    f"VNet '{vnet.name}' (ID: {vnet.id}) has static IPv6 address "
+                    f"range(s) that could not be evaluated (AR ID: "
+                    f"{', '.join(vnet.unevaluated_ranges)}): their addresses were "
+                    "not returned by the API. Review them manually."
+                )
             else:
                 report.status = "PASS"
                 report.status_extended = (

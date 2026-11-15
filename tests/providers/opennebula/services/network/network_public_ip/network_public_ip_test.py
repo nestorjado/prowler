@@ -51,3 +51,20 @@ class TestNetworkPublicIp:
             "private-net",
             "public-net",
         ]
+
+
+class TestNetworkPublicIpUnevaluatedRanges:
+    # Pending of MiniONE: a static IPv6 range may not reach the service with
+    # its address. Until then, the network is reported as MANUAL.
+    def test_network_with_a_range_that_could_not_be_evaluated_manual(self):
+        result = run_with_vnets([make_vnet(unevaluated_ranges=["2"])])
+
+        assert len(result) == 1
+        assert result[0].status == "MANUAL"
+        assert "2" in result[0].status_extended
+        assert "could not be evaluated" in result[0].status_extended
+
+    def test_public_address_found_elsewhere_is_still_a_fail(self):
+        result = run_with_vnets([make_vnet(public_ips=True, unevaluated_ranges=["2"])])
+
+        assert result[0].status == "FAIL"

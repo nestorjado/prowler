@@ -11,7 +11,7 @@ NETWORK_SERVICE_MODULE = "prowler.providers.opennebula.services.network.network_
 VNET_NAME = "private-net"
 
 
-def make_vnet(public_ips=False, name=VNET_NAME, vnet_id="5"):
+def make_vnet(public_ips=False, name=VNET_NAME, vnet_id="5", unevaluated_ranges=None):
     network_service = import_service_module(NETWORK_SERVICE_MODULE)
     return network_service.VNet(
         id=vnet_id,
@@ -21,6 +21,7 @@ def make_vnet(public_ips=False, name=VNET_NAME, vnet_id="5"):
         uid="0",
         gid="0",
         public_ips=public_ips,
+        unevaluated_ranges=unevaluated_ranges or [],
     )
 
 
@@ -50,6 +51,16 @@ def ipv6_range_xml(size=100, ar_id=1, global_prefix="2001:db8::", ula_prefix=Non
     return (
         f"<AR><AR_ID>{ar_id}</AR_ID><MAC>02:00:0a:00:00:01</MAC><SIZE>{size}</SIZE>"
         f"<TYPE>IP6</TYPE>{prefixes}</AR>"
+    )
+
+
+def ipv6_static_range_xml(ar_id=2, ip6=None):
+    """A static IPv6 range. The binding of the pool of pyone 7.2.0 has no IP6
+    element, so the address may not reach the service."""
+    address = f"<IP6>{ip6}</IP6><PREFIX_LENGTH>64</PREFIX_LENGTH>" if ip6 else ""
+    return (
+        f"<AR><AR_ID>{ar_id}</AR_ID><SIZE>10</SIZE><TYPE>IP6_STATIC</TYPE>"
+        f"{address}</AR>"
     )
 
 

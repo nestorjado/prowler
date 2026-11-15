@@ -4,6 +4,7 @@ from tests.providers.opennebula.opennebula_fixtures import parse_api_xml
 from tests.providers.opennebula.services.network.conftest import (
     VNET_NAME,
     dual_stack_range_xml,
+    ipv6_static_range_xml,
     ipv4_range_xml,
     ipv6_range_xml,
     make_network_service,
@@ -176,6 +177,24 @@ class TestNetworkService:
         assert network_service.vnets[0].public_ips is False
         assert time.perf_counter() - start < 1
 
+    # A static IPv6 range whose address does not reach the service cannot be
+    # evaluated: it must not count as a range without public addresses.
+    def test_ipv6_static_range_without_address_is_not_evaluated(self):
+        network_service = make_network_service_from_xml(
+            vnet_xml(ipv4_range_xml("10.0.0.1", 5, ar_id=0) + ipv6_static_range_xml(ar_id=2))
+        )
+
+        vnet = network_service.vnets[0]
+        assert vnet.public_ips is False
+        assert vnet.unevaluated_ranges == ["2"]
+
+    def test_ranges_that_can_be_evaluated_are_not_listed(self):
+        network_service = make_network_service_from_xml(
+            vnet_xml(ipv4_range_xml("10.0.0.1", 5) + ipv6_range_xml(ar_id=1))
+        )
+
+        assert network_service.vnets[0].unevaluated_ranges == []
+
     def test_vnet_ids_as_number_or_text(self):
         assert make_vnet(vnet_id=5).id == "5"
         assert make_vnet(vnet_id="5").id == "5"
@@ -189,5 +208,6 @@ class TestNetworkService:
             "name",
             "public_ips",
             "uid",
+            "unevaluated_ranges",
             "vn_mad",
         ]
