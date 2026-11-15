@@ -21,8 +21,11 @@ class vm_context_insecure(Check):
 
             if insecure_secrets:
                 report.status = "FAIL"
+                # The keys are found by the words of their names: each one
+                # is a possible secret, to be reviewed by a person
                 report.status_extended = (
-                    f"VM {vm.name} contains insecure secrets in CONTEXT: {', '.join(insecure_secrets)}."
+                    f"VM {vm.name} has a possible secret written in CONTEXT, in the "
+                    f"key(s): {', '.join(insecure_secrets)}. The values are not shown."
                 )
             else:
                 report.status = "PASS"

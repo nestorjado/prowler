@@ -141,3 +141,19 @@ class TestVMContextInsecureSharedKeys:
 
         assert len(result) == 1
         assert result[0].status == "FAIL"
+
+
+class TestVMContextInsecureMessage:
+    # The keys are found by the words of their names, so the finding is a
+    # possible secret: the message says so, names the keys, never the values.
+    def test_message_says_possible_secret_and_names_the_keys(self):
+        result = run_with_vms(
+            [make_vm(context={"DB_PASSWORD": CONTEXT_SECRET, "API_TOKEN": CONTEXT_SECRET})]
+        )
+
+        message = result[0].status_extended
+        assert result[0].status == "FAIL"
+        assert "possible secret" in message
+        assert "DB_PASSWORD" in message
+        assert "API_TOKEN" in message
+        assert leaked_fragments(message, [CONTEXT_SECRET]) == []

@@ -135,3 +135,23 @@ class TestTemplateHasEmbeddedCredentialsSharedKeys:
 
         assert len(result) == 1
         assert result[0].status == "FAIL"
+
+
+class TestTemplateHasEmbeddedCredentialsMessage:
+    # The keys are found by the words of their names, so the finding is a
+    # possible secret: the message says so, names the keys, never the values.
+    def test_message_says_possible_secret_and_names_the_keys(self):
+        result = run_with_templates(
+            [
+                make_template(
+                    context={"PASSWORD": CONTEXT_PASSWORD, "API_TOKEN": CONTEXT_PASSWORD}
+                )
+            ]
+        )
+
+        message = result[0].status_extended
+        assert result[0].status == "FAIL"
+        assert "possible secret" in message
+        assert "PASSWORD" in message
+        assert "API_TOKEN" in message
+        assert leaked_fragments(message, [CONTEXT_PASSWORD]) == []

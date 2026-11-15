@@ -21,8 +21,12 @@ class template_has_embedded_credentials(Check):
 
             if embedded_secrets:
                 report.status = "FAIL"
+                # The keys are found by the words of their names: each one
+                # is a possible secret, to be reviewed by a person
                 report.status_extended = (
-                    f"Template {template.name} has embedded sensitive fields in CONTEXT: {', '.join(embedded_secrets)}."
+                    f"Template {template.name} has a possible secret written in "
+                    f"CONTEXT, in the key(s): {', '.join(embedded_secrets)}. The "
+                    "values are not shown."
                 )
             else:
                 report.status = "PASS"
