@@ -14,6 +14,7 @@ a normal run; launch them with:
     pytest tests/providers/opennebula -m e2e
 """
 
+import csv
 import glob
 import json
 import os
@@ -290,3 +291,38 @@ class TestOpennebulaEndToEndUnreadableResources:
         report = run.output_text(".csv")
         assert "could not be read" in report
         assert "the hosts (OneAuthorizationException)" in report
+
+
+class TestOpennebulaEndToEndMutelist:
+    # H006: a --mutelist-file was accepted but muted nothing
+    def test_mutelist_file_mutes_only_the_listed_finding(self, tmp_path):
+        mutelist_file = tmp_path / "mutelist.yaml"
+        mutelist_file.write_text(
+            "Mutelist:\n"
+            "  Accounts:\n"
+            f'    "{fake.AUDITOR_NAME}":\n'
+            "      Checks:\n"
+            '        "host_is_offline":\n'
+            '          Regions: ["*"]\n'
+            '          Resources: ["node2"]\n'
+        )
+
+        run = run_prowler(
+            tmp_path,
+            extra_arguments=[
+                "--service",
+                "host",
+                "--mutelist-file",
+                str(mutelist_file),
+            ],
+        )
+
+        with open(run.output_file(".csv"), encoding="utf-8", newline="") as file:
+            rows = list(csv.DictReader(file, delimiter=";"))
+        muted = [
+            (row["CHECK_ID"], row["RESOURCE_NAME"], row["STATUS"])
+            for row in rows
+            if row["MUTED"] == "True"
+        ]
+        assert muted == [("host_is_offline", "node2", "FAIL")]
+        assert len(rows) == 6
