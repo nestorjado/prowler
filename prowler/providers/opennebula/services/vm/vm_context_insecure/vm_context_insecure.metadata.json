@@ -23,7 +23,9 @@
       "Url": ""
     }
   },
-  "Categories": [],
+  "Categories": [
+    "secrets"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Even if Base64 encoding is used, it is not encryption and should not be treated as secure."

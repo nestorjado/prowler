@@ -26,7 +26,11 @@
   "AdditionalURLs": [
     "https://github.com/OpenNebula/one-apps/wiki/oneke_deploy"
   ],
-  "Categories": [],
+  "Categories": [
+    "internet-exposed",
+    "trust-boundaries",
+    "cluster-security"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Only the addresses that OpenNebula gives to the VM are evaluated. An address is public when it is globally routable: private, loopback, link-local and shared address space ranges are not reported. Port forwarding or NAT rules of the vnf nodes, security groups and Kubernetes services are out of the scope of the check."

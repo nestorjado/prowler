@@ -26,7 +26,9 @@
   "AdditionalURLs": [
     "https://docs.opennebula.io/7.2/product/virtual_machines_operation/multi-vm_workflows/appflow_use_cli/"
   ],
-  "Categories": [],
+  "Categories": [
+    "resilience"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Only the OpenNebula layer is evaluated: a RUNNING service does not prove that Kubernetes itself is healthy. Transitional states (deploying, scaling, cooldown, undeploying, hold) are reported as MANUAL."

@@ -26,7 +26,9 @@
   "AdditionalURLs": [
     "https://github.com/OpenNebula/one-apps/wiki/oneke_deploy"
   ],
-  "Categories": [],
+  "Categories": [
+    "resilience"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Only the number of nodes that OpenNebula keeps for each role is evaluated, not the health of etcd or of the Kubernetes API. The minimums can be changed in the opennebula section of the Prowler configuration file with oneke_min_master_nodes and oneke_min_vnf_nodes. The storage role is not evaluated: it is optional."

@@ -23,7 +23,9 @@
       "Url": ""
     }
   },
-  "Categories": [],
+  "Categories": [
+    "resilience"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Hosts not in ONLINE state may also fail to execute VM deployments or sync monitoring data, affecting availability."

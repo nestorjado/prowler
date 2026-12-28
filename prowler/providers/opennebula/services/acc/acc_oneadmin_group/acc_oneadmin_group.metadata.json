@@ -23,7 +23,9 @@
       "Url": ""
     }
   },
-  "Categories": [],
+  "Categories": [
+    "identity-access"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "The users should not have root permissions according to the least privilege principle."

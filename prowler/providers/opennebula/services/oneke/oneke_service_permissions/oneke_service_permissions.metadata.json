@@ -26,7 +26,10 @@
   "AdditionalURLs": [
     "https://docs.opennebula.io/7.2/product/virtual_machines_operation/multi-vm_workflows/appflow_use_cli/"
   ],
-  "Categories": [],
+  "Categories": [
+    "identity-access",
+    "cluster-security"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Only the permissions of the service are evaluated. The permissions of each VM of the cluster, the ACL rules of OpenNebula and the access control of Kubernetes (RBAC) are out of the scope of the check."

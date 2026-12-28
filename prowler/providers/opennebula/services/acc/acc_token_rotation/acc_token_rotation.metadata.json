@@ -23,7 +23,10 @@
       "Url": ""
     }
   },
-  "Categories": [],
+  "Categories": [
+    "identity-access",
+    "secrets"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "Tokens should always be time-limited to reduce the window of opportunity for an attacker in case of compromise."

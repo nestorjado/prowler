@@ -23,7 +23,9 @@
       "Url": ""
     }
   },
-  "Categories": [],
+  "Categories": [
+    "internet-exposed"
+  ],
   "DependsOn": [],
   "RelatedTo": [],
   "Notes": "VNets using public IP addresses should have controlled and monitored security measures. An address is public when it is globally routable: private, loopback, link-local, shared address space and reserved ranges are not reported. IPv4 and IPv6 address ranges are evaluated; for IPv6, the global and ULA prefixes of each range."
