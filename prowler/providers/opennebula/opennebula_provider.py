@@ -71,6 +71,7 @@ class OpennebulaProvider(Provider):
 
         # Mutelist
         self._mutelist = OpennebulaMutelist(
+            account_name=self.identity.user_name,
             mutelist_path=mutelist_path or "",
             mutelist_content=mutelist_content or {},
         )
