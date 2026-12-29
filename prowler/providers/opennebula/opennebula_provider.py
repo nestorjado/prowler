@@ -2,6 +2,7 @@ import os
 import pyone
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
+from typing import Optional
 from prowler.config.config import load_and_validate_config_file
 from prowler.lib.logger import logger
 from prowler.lib.utils.utils import print_boxes
@@ -21,6 +22,9 @@ ONE_AUTH_VARIABLE = "ONE_AUTH"
 ONE_XMLRPC_VARIABLE = "ONE_XMLRPC"
 DEFAULT_ONE_AUTH_FILE = "~/.one/one_auth"
 DEFAULT_ENDPOINT = "http://localhost:2633/RPC2"
+
+# ID of the administrators group: its users see every resource
+ONEADMIN_GROUP_ID = 0
 
 
 class OpennebulaProvider(Provider):
@@ -196,7 +200,9 @@ class OpennebulaProvider(Provider):
     def print_credentials(self):
         """Print the provider's credentials information."""
         credentials = [
-            f"{k}: {Fore.YELLOW}{v}{Fore.RESET}" for k, v in self.identity.__dict__.items()
+            f"{k}: {Fore.YELLOW}{v}{Fore.RESET}"
+            for k, v in self.identity.__dict__.items()
+            if k != "group_ids"
         ]
         print_boxes(credentials, "Opennebula Credentials")
 
@@ -221,8 +227,30 @@ class OpennebulaProvider(Provider):
             user_id=user_id,
             user_name=user_name,
             group_id=group_id,
-            group_name=group_name
+            group_name=group_name,
+            group_ids=self.read_group_ids(identity[0])
         ) 
+
+    @staticmethod
+    def read_group_ids(user) -> Optional[list]:
+        """
+        IDs of the groups of a user, the primary one and the secondary ones.
+
+        Returns None when they are not known. Without the list of groups, a
+        secondary oneadmin group cannot be ruled out, so the primary group
+        alone is only enough when it is oneadmin (H025).
+        """
+        try:
+            primary = int(user.GID)
+            if primary == ONEADMIN_GROUP_ID:
+                secondary = []
+            else:
+                secondary = [int(group) for group in user.GROUPS.ID]
+                if not secondary:
+                    return None
+        except (AttributeError, TypeError, ValueError):
+            return None
+        return sorted({primary, *secondary})
 
     # --- Contrato de proveedor dinamico (Prowler >= 5.4x): sustituye los 'elif' del nucleo ---
     sdk_only = True  # solo CLI/SDK; no se expone en la Prowler App (API/UI)

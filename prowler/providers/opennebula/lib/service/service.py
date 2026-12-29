@@ -6,7 +6,10 @@ from pydantic import BaseModel, BeforeValidator, ValidationError
 
 from prowler.lib.logger import logger
 from prowler.providers.opennebula.models import Check_Report_OpenNebula
-from prowler.providers.opennebula.opennebula_provider import OpennebulaProvider
+from prowler.providers.opennebula.opennebula_provider import (
+    ONEADMIN_GROUP_ID,
+    OpennebulaProvider,
+)
 
 
 def _number_to_text(value: Any) -> Any:
@@ -161,29 +164,72 @@ def installation_from_endpoint(endpoint: Any) -> Installation:
 MAX_UNREAD_ITEMS_IN_FINDING = 5
 
 
+def visibility_notice(identity: Any) -> str:
+    """Why the user of the scan may not see every resource, or "" if it does.
+
+    OpenNebula gives a user without privileges shorter lists, without any
+    error (H025). Only the oneadmin group is known to see everything: the
+    provider cannot tell if other users were given access with ACL rules, so
+    the notice does not say that resources are missing.
+    """
+    group_ids = getattr(identity, "group_ids", None)
+    if not isinstance(group_ids, list):
+        reason = "The groups of the user of the scan could not be determined"
+    elif ONEADMIN_GROUP_ID not in group_ids:
+        reason = (
+            "The user of the scan does not belong to the oneadmin group "
+            f"(ID {ONEADMIN_GROUP_ID})"
+        )
+    else:
+        return ""
+    return (
+        f"{reason}, so it cannot be ensured that OpenNebula returned every "
+        "resource: the result of this check may be incomplete. Check that this "
+        "user has USE permission on all the resources, or run the scan with a "
+        "user of the oneadmin group."
+    )
+
+
 def unread_findings(metadata: str, client: Any) -> list:
-    """Findings that report what the service of a check could not read.
+    """Findings that report what the service of a check could not read, or
+    may not have seen.
 
     A service that fails to read its resources leaves its checks without
     anything to evaluate, and a scan without findings looks clean. Every
     check starts its list of findings with this one: a MANUAL finding on the
-    installation that says what could not be read. The list is empty when
-    the service read everything.
+    installation that says what could not be read. Another one, at most, says
+    that the user of the scan may not see every resource. The list is empty
+    when the service read everything with a user of the oneadmin group.
     """
+    messages = []
     unread = getattr(client, "unread", None)
-    if not isinstance(unread, list) or not unread:
-        return []
-    report = Check_Report_OpenNebula(metadata=metadata, resource=client.installation)
-    report.status = "MANUAL"
+    if isinstance(unread, list) and unread:
+        messages.append(_unread_message(unread))
+    notice = getattr(client, "visibility_notice", None)
+    if isinstance(notice, str) and notice:
+        messages.append(notice)
+
+    findings = []
+    for message in messages:
+        report = Check_Report_OpenNebula(
+            metadata=metadata, resource=client.installation
+        )
+        report.status = "MANUAL"
+        report.status_extended = message
+        findings.append(report)
+    return findings
+
+
+def _unread_message(unread: list) -> str:
+    """Message of the finding that reports the items that could not be read."""
     named = "; ".join(unread[:MAX_UNREAD_ITEMS_IN_FINDING])
     if len(unread) > MAX_UNREAD_ITEMS_IN_FINDING:
         named += f"; and {len(unread) - MAX_UNREAD_ITEMS_IN_FINDING} more"
-    report.status_extended = (
+    return (
         f"{len(unread)} item(s) could not be read from OpenNebula, so the result "
         f"of this check is incomplete: {named}. Review the permissions of the "
         "user of the scan and the log."
     )
-    return [report]
 
 
 class OpennebulaService:
@@ -195,6 +241,7 @@ class OpennebulaService:
         self.installation = installation_from_endpoint(provider.session.endpoint)
         self.client = provider.session.client
         self.identity = provider.identity
+        self.visibility_notice = visibility_notice(provider.identity)
         self.audit_config = provider.audit_config
         self.output_options = provider.output_options
         self.mutelist = provider.mutelist

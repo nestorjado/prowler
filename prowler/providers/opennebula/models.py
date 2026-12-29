@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 from pyone import OneServer
 from prowler.lib.check.models import Check_Report
 from prowler.providers.common.models import ProviderOutputOptions
@@ -21,6 +21,8 @@ class OpennebulaIdentity:
     user_name: str
     group_id: str
     group_name: str
+    # IDs of the primary and secondary groups. None when they are not known.
+    group_ids: Optional[List[int]] = None
 
 
 class OpennebulaOutputOptions(ProviderOutputOptions):
