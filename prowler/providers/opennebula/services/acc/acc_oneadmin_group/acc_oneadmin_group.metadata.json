@@ -9,7 +9,7 @@
   "Severity": "high",
   "ResourceType": "Account",
   "Description": "Checks if users are in oneadmin group (root access).",
-  "Risk": "",
+  "Risk": "Members of the oneadmin group have administrative control over OpenNebula. If one of these accounts is compromised or misused, all the resources it manages, such as VMs, networks and users, are exposed.",
   "RelatedUrl": "",
   "Remediation": {
     "Code": {

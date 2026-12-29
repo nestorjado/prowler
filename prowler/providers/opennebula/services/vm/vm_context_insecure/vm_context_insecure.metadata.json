@@ -19,7 +19,7 @@
       "Terraform": ""
     },
     "Recommendation": {
-      "Text": "Avoid embedding secrets in CONTEXT. Use encryption mechanisms like PASSWORD_BASE64 or manage secrets via secure channels.",
+      "Text": "Avoid embedding secrets in CONTEXT. Manage them via secure channels.",
       "Url": ""
     }
   },

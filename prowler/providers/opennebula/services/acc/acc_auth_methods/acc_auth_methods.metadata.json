@@ -9,7 +9,7 @@
   "Severity": "medium",
   "ResourceType": "Installation",
   "Description": "Checks the authentication methods used in the OpenNebula infrastructure.",
-  "Risk": "",
+  "Risk": "If every user signs in with only a username and password, a stolen, reused or guessed password is enough to access OpenNebula with the permissions of that account.",
   "RelatedUrl": "",
   "Remediation": {
     "Code": {
