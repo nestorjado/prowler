@@ -28,6 +28,10 @@ OPENNEBULA_VERSION = "7.2.0"
 # Credentials of the auditor. Invented: they only exist in this fake server.
 AUDITOR_NAME = "oneadmin"
 AUDITOR_PASSWORD = "Jx4Tq9Lm2Vw7Zc5R"
+# Account without privileges: a regular user of the data, out of oneadmin
+UNPRIVILEGED_NAME = "carol"
+UNPRIVILEGED_PASSWORD = "Rk7Wd2Xn5Hq9Tb3M"
+UNPRIVILEGED_USER_ID = 4
 
 # Recognizable secrets of the data, so a fragment cannot appear in an output
 # file by coincidence. None of them must ever reach a report or a log.
@@ -47,6 +51,7 @@ ONEKE_USER_INPUT_SECRET = "Hw3Zk8Qd5Tn1Vb7C"
 
 SECRETS = {
     "auditor password": AUDITOR_PASSWORD,
+    "unprivileged user password": UNPRIVILEGED_PASSWORD,
     "oneadmin password hash": ONEADMIN_PASSWORD_HASH,
     "serveradmin password field": SERVERADMIN_PASSWORD_HASH,
     "alice password hash": ALICE_PASSWORD_HASH,
@@ -407,7 +412,10 @@ class FakeOpenNebula:
             self.calls.append(method)
         if method not in READ_ONLY_METHODS:
             return _error(f"[{method}] Method not available in the fake server.", ERROR_ACTION)
-        if not params or params[0] != f"{AUDITOR_NAME}:{AUDITOR_PASSWORD}":
+        session = params[0] if params else None
+        if session == f"{UNPRIVILEGED_NAME}:{UNPRIVILEGED_PASSWORD}":
+            return self._answer_unprivileged(method, params[1:])
+        if session != f"{AUDITOR_NAME}:{AUDITOR_PASSWORD}":
             return _error(
                 f"[{method}] User couldn't be authenticated, aborting call.",
                 ERROR_AUTHENTICATION,
@@ -419,6 +427,33 @@ class FakeOpenNebula:
             )
         handler = getattr(self, method.replace("one.", "").replace(".", "_"))
         return handler(*params[1:])
+
+    def _answer_unprivileged(self, method, params):
+        """Answer the account without privileges.
+
+        The lists are cut without any error (H025): the account only gets its
+        own user. The exact content of the lists is invented.
+        """
+        if method == "one.system.version":
+            return self.system_version()
+        if method == "one.user.info" and params[0] in (-1, UNPRIVILEGED_USER_ID):
+            return _ok(USERS[UNPRIVILEGED_USER_ID])
+        if method == "one.userpool.info":
+            return _ok(f"<USER_POOL>{USERS[UNPRIVILEGED_USER_ID]}</USER_POOL>")
+        empty_pools = {
+            "one.hostpool.info": "HOST_POOL",
+            "one.vnpool.info": "VNET_POOL",
+            "one.templatepool.info": "VMTEMPLATE_POOL",
+            "one.vmpool.info": "VM_POOL",
+            "one.documentpool.info": "DOCUMENT_POOL",
+        }
+        if method in empty_pools:
+            return _ok(f"<{empty_pools[method]}></{empty_pools[method]}>")
+        return _error(
+            f"[{method}] User [{UNPRIVILEGED_USER_ID}] : Not authorized to "
+            "perform the action.",
+            ERROR_AUTHORIZATION,
+        )
 
     @property
     def methods_called(self):

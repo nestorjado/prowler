@@ -119,6 +119,8 @@ def make_acc_service(
         common_password_hashes: hashes that stand for the password dictionary.
     """
     provider = set_mocked_opennebula_provider()
+    # The scan is run by a user of the oneadmin group
+    provider.identity.group_ids = [0]
     provider.session.client.userpool.info.return_value = SimpleNamespace(
         USER=pool_users
     )

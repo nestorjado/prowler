@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 
 from prowler.providers.opennebula.exceptions.exceptions import (
@@ -9,6 +11,7 @@ from tests.providers.opennebula.opennebula_fixtures import (
     OPENNEBULA_ENDPOINT,
     OPENNEBULA_USERNAME,
     leaked_fragments,
+    parse_api_xml,
 )
 
 # Recognizable test secret, so a fragment cannot appear by coincidence.
@@ -185,3 +188,55 @@ class TestOpennebulaProviderSetupSession:
 
         assert OPENNEBULA_USERNAME in repr(session)
         assert leaked_fragments(repr(session), [AUTH_TOKEN]) == []
+
+
+def identity_of(groups_xml, gid="<GID>1</GID>"):
+    """Identity that the provider sets for a user with these groups."""
+    provider = OpennebulaProvider.__new__(OpennebulaProvider)
+    provider._session = mock.MagicMock()
+    provider._session.client.user.info.return_value = parse_api_xml(
+        f"<USER><ID>2</ID>{gid}{groups_xml}<GNAME>users</GNAME>"
+        "<NAME>auditor</NAME></USER>"
+    )
+    identity = provider.set_identity()
+    # The groups come from the request that was already made
+    provider._session.client.user.info.assert_called_once_with(-1)
+    return identity
+
+
+class TestOpennebulaProviderIdentityGroups:
+    # H025: only the primary group of the user of the scan was kept
+    @pytest.mark.parametrize(
+        "groups_xml, gid, group_ids",
+        [
+            ("<GROUPS><ID>0</ID></GROUPS>", "<GID>0</GID>", [0]),
+            ("<GROUPS><ID>1</ID><ID>0</ID></GROUPS>", "<GID>1</GID>", [0, 1]),
+            ("<GROUPS><ID>1</ID><ID>100</ID></GROUPS>", "<GID>1</GID>", [1, 100]),
+            # The primary group is enough to know that it is oneadmin
+            ("", "<GID>0</GID>", [0]),
+            ("<GROUPS/>", "<GID>0</GID>", [0]),
+            # Without the list, a secondary oneadmin group cannot be ruled out
+            ("", "<GID>1</GID>", None),
+            ("<GROUPS/>", "<GID>1</GID>", None),
+            ("", "", None),
+        ],
+    )
+    def test_group_ids(self, groups_xml, gid, group_ids):
+        assert identity_of(groups_xml, gid).group_ids == group_ids
+
+    def test_group_ids_are_not_printed_with_the_credentials(self):
+        provider = OpennebulaProvider.__new__(OpennebulaProvider)
+        provider._identity = identity_of("<GROUPS><ID>1</ID></GROUPS>")
+
+        with mock.patch(
+            "prowler.providers.opennebula.opennebula_provider.print_boxes"
+        ) as print_boxes:
+            provider.print_credentials()
+
+        lines = print_boxes.call_args.args[0]
+        assert [line.split(":")[0] for line in lines] == [
+            "user_id",
+            "user_name",
+            "group_id",
+            "group_name",
+        ]

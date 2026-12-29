@@ -12,6 +12,7 @@ from unittest import mock
 import pytest
 
 from prowler.providers.opennebula.lib.service.service import (
+    OpennebulaService,
     installation_from_endpoint,
 )
 from tests.providers.opennebula.opennebula_fixtures import (
@@ -19,6 +20,7 @@ from tests.providers.opennebula.opennebula_fixtures import (
     leaked_fragments,
     parse_api_xml,
     run_check,
+    set_mocked_opennebula_provider,
 )
 from tests.providers.opennebula.services.acc.conftest import (
     make_acc_service,
@@ -124,3 +126,69 @@ class TestChecksReportWhatCouldNotBeRead:
         assert "30" in result[0].status_extended
         assert "host 0 " in result[0].status_extended
         assert "host 29 " not in result[0].status_extended
+
+
+RECOMMENDATION = (
+    "Check that this user has USE permission on all the resources, or run the "
+    "scan with a user of the oneadmin group."
+)
+NOT_ONEADMIN = (
+    "The user of the scan does not belong to the oneadmin group (ID 0), so it "
+    "cannot be ensured that OpenNebula returned every resource: the result of "
+    f"this check may be incomplete. {RECOMMENDATION}"
+)
+UNKNOWN_GROUPS = (
+    "The groups of the user of the scan could not be determined, so it cannot "
+    "be ensured that OpenNebula returned every resource: the result of this "
+    f"check may be incomplete. {RECOMMENDATION}"
+)
+
+
+def make_client_of_user(group_ids, unread=()):
+    """A service, without resources, of a scan run by a user of these groups."""
+    provider = set_mocked_opennebula_provider()
+    provider.identity.group_ids = group_ids
+    client = OpennebulaService(provider)
+    client.audit_config = {}
+    client.unread = list(unread)
+    for resources in ("users", "hosts", "vnets", "templates", "vms", "services"):
+        setattr(client, resources, [])
+    return client
+
+
+class TestChecksReportWhatMayNotBeVisible:
+    """H025: a user without privileges gets shorter lists, without any error."""
+
+    @pytest.mark.parametrize("module, check, client_name", CHECKS)
+    @pytest.mark.parametrize(
+        "group_ids, message",
+        [([1], NOT_ONEADMIN), ([1, 100], NOT_ONEADMIN), (None, UNKNOWN_GROUPS)],
+    )
+    def test_user_out_of_oneadmin_gives_one_manual_finding(
+        self, module, check, client_name, group_ids, message
+    ):
+        result = run_check(module, check, client_name, make_client_of_user(group_ids))
+
+        assert [report.status for report in result] == ["MANUAL"]
+        assert result[0].status_extended == message
+        assert result[0].resource_id == OPENNEBULA_ENDPOINT
+        assert result[0].resource_name == "opennebula.test"
+
+    @pytest.mark.parametrize("module, check, client_name", CHECKS)
+    @pytest.mark.parametrize("group_ids", [[0], [0, 1]])
+    def test_user_of_oneadmin_adds_nothing(
+        self, module, check, client_name, group_ids
+    ):
+        result = run_check(module, check, client_name, make_client_of_user(group_ids))
+
+        assert result == []
+
+    @pytest.mark.parametrize("module, check, client_name", CHECKS)
+    def test_failed_reads_are_reported_apart(self, module, check, client_name):
+        client = make_client_of_user([1], unread=["the resources (RuntimeError)"])
+
+        result = run_check(module, check, client_name, client)
+
+        assert [report.status for report in result] == ["MANUAL", "MANUAL"]
+        assert "could not be read" in result[0].status_extended
+        assert result[1].status_extended == NOT_ONEADMIN

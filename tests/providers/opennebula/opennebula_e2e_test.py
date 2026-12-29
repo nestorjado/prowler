@@ -124,6 +124,7 @@ class ProwlerRun:
 
 def run_prowler(
     directory,
+    user=fake.AUDITOR_NAME,
     password=fake.AUDITOR_PASSWORD,
     extra_arguments=(),
     denied_methods=(),
@@ -132,7 +133,7 @@ def run_prowler(
     server, opennebula, endpoint = fake.start_server(denied_methods=denied_methods)
     try:
         one_auth = directory / "one_auth"
-        one_auth.write_text(f"{fake.AUDITOR_NAME}:{password}\n")
+        one_auth.write_text(f"{user}:{password}\n")
         output_directory = directory / "output"
         environment = dict(os.environ, ONE_XMLRPC=endpoint, PYTHONUTF8="1")
         environment.pop("ONE_AUTH", None)
@@ -291,6 +292,55 @@ class TestOpennebulaEndToEndUnreadableResources:
         report = run.output_text(".csv")
         assert "could not be read" in report
         assert "the hosts (OneAuthorizationException)" in report
+
+
+class TestOpennebulaEndToEndUnprivilegedUser:
+    # H025: OpenNebula gives an account without privileges shorter lists and
+    # no error, so the report looked complete.
+    def test_every_check_warns_that_the_result_may_be_incomplete(self, tmp_path):
+        run = run_prowler(
+            tmp_path,
+            user=fake.UNPRIVILEGED_NAME,
+            password=fake.UNPRIVILEGED_PASSWORD,
+        )
+
+        findings = json.loads(run.output_text(".ocsf.json"))
+        notices = [
+            finding
+            for finding in findings
+            if "does not belong to the oneadmin group (ID 0)"
+            in finding["status_detail"]
+        ]
+        # One notice for each check, on the installation
+        assert sorted(
+            finding["metadata"]["event_code"] for finding in notices
+        ) == sorted(EXPECTED_FINDINGS)
+        assert {finding["status_code"] for finding in notices} == {"MANUAL"}
+        assert {finding["resources"][0]["uid"] for finding in notices} == {
+            run.endpoint
+        }
+        # The rest are the findings of the only user that the account sees
+        others = sorted(
+            (
+                finding["metadata"]["event_code"],
+                finding["resources"][0]["name"],
+                finding["status_code"],
+            )
+            for finding in findings
+            if finding not in notices
+        )
+        assert others == [
+            ("acc_auth_methods", "127.0.0.1", "PASS"),
+            ("acc_oneadmin_group", "carol", "PASS"),
+            ("acc_token_rotation", "carol", "PASS"),
+            ("acc_weak_credentials", "carol", "MANUAL"),
+        ]
+        # Nothing failed to be read
+        assert "could not be read" not in run.output_text(".csv")
+        assert "ERROR" not in run.stderr
+        assert set(run.methods_called) <= fake.READ_ONLY_METHODS
+        for text in (run.output_text(".ocsf.json"), run.stdout, run.stderr):
+            assert leaked_secrets(text) == []
 
 
 class TestOpennebulaEndToEndMutelist:
