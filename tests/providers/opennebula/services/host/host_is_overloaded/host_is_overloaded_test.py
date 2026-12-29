@@ -69,20 +69,75 @@ class TestHostIsOverloaded:
         assert "CPU usage is 100.0%" in result[0].status_extended
         assert "Memory usage is 100.0%" in result[0].status_extended
 
-    def test_host_without_capacity_data_pass(self):
+    # H024: a host is only within limits when CPU and memory were measured
+    def test_host_without_usage_data_manual(self):
         result = run_with_hosts(
             [make_host(total_cpu=None, used_cpu=None, total_mem=None, used_mem=None)]
         )
 
         assert len(result) == 1
-        assert result[0].status == "PASS"
+        assert result[0].status == "MANUAL"
+        assert HOST_NAME in result[0].status_extended
+        assert "CPU" in result[0].status_extended
+        assert "memory" in result[0].status_extended
 
-    def test_host_with_zero_capacity_pass(self):
+    def test_host_with_zero_capacity_manual(self):
         result = run_with_hosts(
             [make_host(total_cpu=0, used_cpu=0, total_mem=0, used_mem=0)]
         )
 
         assert len(result) == 1
+        assert result[0].status == "MANUAL"
+        assert "CPU total capacity is 0" in result[0].status_extended
+        assert "memory total capacity is 0" in result[0].status_extended
+
+    def test_only_cpu_not_measured_manual(self):
+        for missing, reason in (
+            ({"used_cpu": None}, "CPU usage is missing"),
+            ({"total_cpu": None}, "CPU total capacity is missing"),
+            ({"total_cpu": 0}, "CPU total capacity is 0"),
+        ):
+            result = run_with_hosts([make_host(**missing)])
+
+            assert len(result) == 1, missing
+            assert result[0].status == "MANUAL", missing
+            assert reason in result[0].status_extended, missing
+            assert "memory" not in result[0].status_extended.lower(), missing
+
+    def test_only_memory_not_measured_manual(self):
+        for missing, reason in (
+            ({"used_mem": None}, "memory usage is missing"),
+            ({"total_mem": None}, "memory total capacity is missing"),
+            ({"total_mem": 0}, "memory total capacity is 0"),
+        ):
+            result = run_with_hosts([make_host(**missing)])
+
+            assert len(result) == 1, missing
+            assert result[0].status == "MANUAL", missing
+            assert reason in result[0].status_extended, missing
+            assert "CPU" not in result[0].status_extended, missing
+
+    def test_cpu_overloaded_without_memory_data_fail(self):
+        for missing in ({"used_mem": None}, {"total_mem": None}, {"total_mem": 0}):
+            result = run_with_hosts(
+                [make_host(total_cpu=800, used_cpu=760, **missing)]
+            )
+
+            assert result[0].status == "FAIL", missing
+            assert "CPU usage is 95.0%" in result[0].status_extended, missing
+
+    def test_memory_overloaded_without_cpu_data_fail(self):
+        for missing in ({"used_cpu": None}, {"total_cpu": None}, {"total_cpu": 0}):
+            result = run_with_hosts(
+                [make_host(total_mem=8000, used_mem=7600, **missing)]
+            )
+
+            assert result[0].status == "FAIL", missing
+            assert "Memory usage is 95.0%" in result[0].status_extended, missing
+
+    def test_zero_usage_is_a_measured_value_pass(self):
+        result = run_with_hosts([make_host(used_cpu=0, used_mem=0)])
+
         assert result[0].status == "PASS"
 
     # H015: the thresholds can be set in the configuration file
