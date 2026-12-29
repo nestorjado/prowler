@@ -14,6 +14,17 @@ DEFAULT_CPU_USAGE_THRESHOLD = 0.9
 DEFAULT_MEMORY_USAGE_THRESHOLD = 0.9
 
 
+def _missing_data(name, total, used):
+    """What prevents the usage of a resource from being measured, or None."""
+    if total is None:
+        return f"{name} total capacity is missing"
+    if total == 0:
+        return f"{name} total capacity is 0"
+    if used is None:
+        return f"{name} usage is missing"
+    return None
+
+
 class host_is_overloaded(Check):
     def execute(self):
         # What the service could not read is reported, not hidden
@@ -40,14 +51,16 @@ class host_is_overloaded(Check):
             )
             overloaded = False
             details = []
+            cpu_missing = _missing_data("CPU", host.total_cpu, host.used_cpu)
+            memory_missing = _missing_data("memory", host.total_mem, host.used_mem)
 
-            if host.total_cpu and host.used_cpu is not None:
+            if cpu_missing is None:
                 cpu_ratio = host.used_cpu / host.total_cpu
                 if cpu_ratio > cpu_threshold:
                     overloaded = True
                     details.append(f"CPU usage is {cpu_ratio:.1%}")
 
-            if host.total_mem and host.used_mem is not None:
+            if memory_missing is None:
                 mem_ratio = host.used_mem / host.total_mem
                 if mem_ratio > memory_threshold:
                     overloaded = True
@@ -56,6 +69,14 @@ class host_is_overloaded(Check):
             if overloaded:
                 report.status = "FAIL"
                 report.status_extended = f"Host {host.name} is overloaded: {', '.join(details)}."
+            elif cpu_missing or memory_missing:
+                # Without both measures the host cannot be said to be within limits
+                missing = ", ".join(filter(None, (cpu_missing, memory_missing)))
+                report.status = "MANUAL"
+                report.status_extended = (
+                    f"Host {host.name} resource usage could not be fully evaluated: "
+                    f"{missing}. Check it manually."
+                )
             else:
                 report.status = "PASS"
                 report.status_extended = f"Host {host.name} resource usage is within safe limits."
